@@ -27,9 +27,7 @@ export function toAbc({key, meter, bars}: Piece, name: string, meterName: string
       }
       if (layout.fingers && event.notes.length && !samePosition(shown[hand], event.position)) {
         shown[hand] = event.position;
-        const span: Position = [event.notes[0].step, event.notes.at(-1)!.step];
-        const grip = span[1] - span[0] >= 4 ? span : event.position;
-        prefix += event.notes.map(n => `!${finger(n.step, grip, hand)}!`).join('');
+        prefix += fingering(event.notes.map(n => n.step), event.position, hand).map(f => `!${f}!`).join('');
       }
       return prefix + writeEvent(event, key, meter, accidentals);
     }).join('');
@@ -49,6 +47,17 @@ export function toAbc({key, meter, bars}: Piece, name: string, meterName: string
 }
 
 const samePosition = (a: Position | null, b: Position) => a?.[0] === b[0] && a[1] === b[1];
+
+/** Fingers for notes played together, lowest note first. No finger plays two notes. */
+export function fingering(steps: number[], position: Position, hand: 'right' | 'left'): number[] {
+  const span: Position = [steps[0], steps.at(-1)!];
+  const grip = span[1] - span[0] >= 4 ? span : position;
+  // Counted from the lowest finger of the hand, so both hands follow the same rule.
+  const places = steps.map(s => finger(s, grip, 'right'));
+  for (let i = 1; i < places.length; i++) places[i] = Math.max(places[i], places[i - 1] + 1);
+  for (let i = places.length - 1, most = 5; i >= 0; i--, most--) places[i] = Math.min(places[i], most);
+  return places.map(p => (hand === 'right' ? p : 6 - p));
+}
 
 /** Thumb is 1. Positions wider than five keys spread the fingers evenly. */
 export function finger(step: number, [low, high]: Position, hand: 'right' | 'left'): number {

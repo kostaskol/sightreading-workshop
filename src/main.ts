@@ -256,7 +256,9 @@ reset.addEventListener('click', () => {
   newPiece();
 });
 form.addEventListener('change', event => {
-  if (event.target === fields.grade) setFocus(levelFocus(Number(fields.grade.value)));
+  if (event.target === fields.grade) {
+    setFocus({...GRADES[Number(fields.grade.value)], texture: fields.texture.value as Texture});
+  }
   const current = readAddress();
   const isPool = (event.target as HTMLElement).closest('.choices');
   const stillFits = keys.get().includes(current.key) && meters.get().includes(current.meter);

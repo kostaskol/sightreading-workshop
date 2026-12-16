@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {finger, fitSheet, splitLength, toAbc} from '../src/abc.ts';
+import {finger, fingering, fitSheet, splitLength, toAbc} from '../src/abc.ts';
 import {BAR_COUNTS, generate, misfits, type Event, type Piece} from '../src/generate.ts';
 import {ACCOMPANIMENTS, GRADES, TECHNIQUES, type Accompaniment, type Technique} from '../src/grades.ts';
 import {Random} from '../src/random.ts';
@@ -26,6 +26,7 @@ const pieces: Sample[] = [];
   }
 }
 
+const average = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 const sounding = (events: Event[], t: number) => events.find(e => e.t <= t && t < e.t + e.dur)?.notes ?? [];
 
 function checkPiece(piece: Piece, label: string) {
@@ -205,19 +206,28 @@ test('a Bach-style left hand is a melody that answers and agrees with the right'
   assert.ok(counts.echoes / counts.answers > 0.6);
 });
 
-test('a full-chord left hand plays three different notes and moves them smoothly', () => {
+test('a full-chord left hand has whole chords, pauses and varied rhythms, and moves smoothly', () => {
   let travel = 0;
   let changes = 0;
+  let pieces = 0;
+  let paused = 0;
+  let rhythms = 0;
   for (const {key, bars} of textured('chords')) {
-    const shapes = bars.flatMap(b => b.left.map(e => e.notes.map(n => n.step)));
+    pieces++;
+    if (bars.some(b => b.left.some(e => !e.notes.length))) paused++;
+    rhythms += new Set(bars.map(b => b.left.map(e => `${e.dur}${e.notes.length > 0}`).join())).size;
+    const shapes = bars.flatMap(b => b.left.map(e => e.notes.map(n => n.step))).filter(s => s.length);
     for (const [i, shape] of shapes.entries()) {
-      assert.equal(new Set(shape.map(s => degreeOf(key, s))).size, 3);
+      assert.ok(new Set(shape.map(s => degreeOf(key, s))).size >= 3);
+      assert.equal(new Set(fingering(shape, [17, 24], 'left')).size, shape.length);
       if (!i || shape.join() === shapes[i - 1].join()) continue;
-      travel += shape.reduce((total, s, n) => total + Math.abs(s - shapes[i - 1][n]), 0) / 3;
+      travel += Math.abs(average(shape) - average(shapes[i - 1]));
       changes++;
     }
   }
   assert.ok(travel / changes < 2);
+  assert.ok(paused / pieces > 0.85, `${paused}/${pieces} pieces have a pause`);
+  assert.ok(rhythms / pieces > 3, `${rhythms / pieces} rhythms per piece`);
 });
 
 test('rhythms that do not fit the time signature are reported', () => {
@@ -305,6 +315,9 @@ test('notation: pitches, accidentals, ties, rests and fingers', () => {
   assert.match(abc, /\[V:LH\]z16\|\]/);
   assert.equal(finger(17, [17, 21], 'left'), 5);
   assert.equal(finger(21, [17, 21], 'left'), 1);
+  assert.deepEqual(fingering([17, 19, 21], [17, 24], 'left'), [5, 3, 1]);
+  assert.deepEqual(fingering([17, 20, 21, 24], [17, 24], 'left'), [5, 3, 2, 1]);
+  assert.deepEqual(fingering([30, 34, 35, 36], [30, 37], 'right'), [1, 3, 4, 5]);
   assert.deepEqual(splitLength(0, 54, METERS['9/8']), [36, 18]);
   assert.deepEqual(splitLength(0, 60, METERS['5/4']), [36, 24]);
 });

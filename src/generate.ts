@@ -102,6 +102,35 @@ const CELLS: Record<number, Cell[]> = {
   ],
 };
 
+/** Rhythms for left-hand chords. Rests belong to the style, so they need no tick. */
+const CHORD_CELLS: Record<number, Cell[]> = {
+  12: [
+    {d: [12], weight: 3},
+    {d: [-12], weight: 1.5},
+    {d: [6, -6], weight: 1.5, from: 3},
+    {d: [6, 6], weight: 1, from: 4},
+    {d: [-6, 6], weight: 1.2, from: 5, needs: ['syncopation']},
+    {d: [9, 3], weight: 0.8, from: 5, needs: ['dottedEighths']},
+    {d: [6, 3, 3], weight: 0.5, from: 7, needs: ['sixteenths']},
+  ],
+  18: [
+    {d: [18], weight: 3},
+    {d: [12, -6], weight: 1.5},
+    {d: [-18], weight: 0.7},
+    {d: [12, 6], weight: 1.5, from: 3},
+    {d: [-6, 6, 6], weight: 1.2, from: 4},
+    {d: [6, -6, 6], weight: 1.2, from: 5},
+    {d: [6, 12], weight: 0.8, from: 5, needs: ['syncopation']},
+  ],
+  24: [
+    {d: [24], weight: 2},
+    {d: [12, -12], weight: 1.5},
+    {d: [-12, 12], weight: 1},
+    {d: [18, 6], weight: 1.5, from: 3, needs: ['dottedQuarters']},
+    {d: [6, 12, 6], weight: 1.5, from: 5, needs: ['syncopation']},
+  ],
+};
+
 interface Beat {
   t: number;
   dur: number;
@@ -128,6 +157,10 @@ interface Onset {
 }
 
 const steps = ([lo, hi]: Position) => Array.from({length: hi - lo + 1}, (_, i) => lo + i);
+const subsets = (items: number[], size: number): number[][] => {
+  if (!size) return [[]];
+  return items.flatMap((item, i) => subsets(items.slice(i + 1), size - 1).map(rest => [item, ...rest]));
+};
 const beatStarts = (m: Meter) => m.beats.map((_, i) => sum(m.beats.slice(0, i)));
 const soundingAt = (events: Event[], t: number) => events.find(e => e.t <= t && t < e.t + e.dur)?.notes ?? [];
 
@@ -156,7 +189,7 @@ export function generate(settings: Settings): Piece {
   const meter = METERS[settings.meter];
   const base = GRADES[settings.grade];
   const {techniques = base.techniques, moves = base.moves, reach = base.reach, texture = 'patterns'} = settings;
-  const twoChordBars = texture === 'chords' ? Math.max(base.twoChordBars, 0.5) : base.twoChordBars;
+  const twoChordBars = texture === 'chords' ? Math.max(base.twoChordBars + 0.2, 0.5) : base.twoChordBars;
   const grade = {...base, techniques, moves, reach, texture, twoChordBars};
 
   const impossible = misfits(techniques, settings.meter);
@@ -191,6 +224,7 @@ class Composer {
   /** Where each melody stopped, so the next phrase can carry on from there. */
   private readonly last: Partial<Record<Voice, {step: number; onset: Onset}>> = {};
   private voicing: number[] = [];
+  private chordBeats: {beats: Beat[]; chordCount: number} | null = null;
   private bass = 0;
   private readonly random: Random;
   private readonly key: Key;
@@ -331,7 +365,9 @@ class Composer {
       this.moveLeft(bar, i, chords[i][0]);
       const style = isEnd ? this.closing() : plan.style!;
       leftHomes[i] = this.leftHome;
-      const left = alternating || isLine ? [] : this.accompany(chords[i], style, bar === 0 || isEnd);
+      const left = alternating || isLine ? []
+        : style === 'block' ? this.block(chords[i], bar === 0, isEnd)
+        : this.accompany(chords[i], style, bar === 0 || isEnd);
       this.bars.push({chords: chords[i], right: [], left});
 
       rhythm.forEach((beat, n) => {
@@ -494,28 +530,29 @@ class Composer {
     }));
   }
 
-  private rhythm(twoChords: boolean): Beat[] {
+  private rhythm(twoChords: boolean, cells = CELLS, startsWithNote = true): Beat[] {
     const {beats, pairs, split} = this.meter;
     const durations: {d: number; triplet?: boolean}[] = [];
     for (let i = 0; i < beats.length;) {
       const crossesChord = twoChords && i + 1 === split;
       const pair = pairs.includes(i) && !crossesChord && this.random.chance(this.level < 2 ? 0.3 : 0.4);
-      const cell = this.cell(pair ? 24 : beats[i], i === 0);
+      const cell = this.cell(pair ? 24 : beats[i], startsWithNote && i === 0, cells);
       durations.push(...cell.d.map(d => ({d, triplet: cell.triplet})));
       i += pair ? 2 : 1;
     }
     return this.layOut(durations);
   }
 
-  private cell(size: number, startsWithNote: boolean): Cell {
-    const options = CELLS[size].filter(c => {
+  private cell(size: number, startsWithNote: boolean, cells = CELLS): Cell {
+    const options = cells[size].filter(c => {
       return (c.from ?? 0) <= this.level && (c.needs ?? []).every(n => this.has(n)) && !(startsWithNote && c.d[0] < 0);
     });
     const cell = this.random.pick(options, c => {
-      const isNew = c.needs?.some(n => !this.used.has(n));
+      const isNew = cells === CELLS && c.needs?.some(n => !this.used.has(n));
       return c.weight * c.d.length ** (this.level / 6) * (isNew ? 3 : 1);
     });
-    cell.needs?.forEach(n => this.used.add(n));
+    // A technique counts as practiced only in the melody.
+    if (cells === CELLS) cell.needs?.forEach(n => this.used.add(n));
     return cell;
   }
 
@@ -584,7 +621,6 @@ class Composer {
 
   /** Left-hand notes for one chord, over beats [from, to). */
   private pattern(chord: Chord, style: Style, from: number, to: number, needsRoot: boolean): Event[] {
-    if (style === 'block') return this.block(chord, from, to, needsRoot);
     const {key, starts} = this;
     const bass = this.chooseBass(chord, style, needsRoot);
     const reach: Position = this.leftRoams ? [bass + 1, Math.min(bass + OCTAVE, 28)] : this.leftHome;
@@ -654,31 +690,57 @@ class Composer {
     return out;
   }
 
-  /** Whole chords. Each one takes the notes closest to the chord before it. */
-  private block(chord: Chord, from: number, to: number, needsRoot: boolean): Event[] {
-    const {key, meter, starts, leftHome} = this;
-    const [root, third] = chord.tones;
-    const widest = this.grade.reach > 6 ? OCTAVE : 5;
-    const tones = steps(leftHome).filter(s => isTone(key, chord, s));
-    const shapes = tones.flatMap((a, i) => tones.slice(i + 1).flatMap((b, j) => {
-      return tones.slice(i + j + 2).map(c => [a, b, c]);
-    })).filter(shape => {
-      const degrees = new Set(shape.map(s => degreeOf(key, s)));
-      return shape[2] - shape[0] <= widest && degrees.size === 3 && degrees.has(root) && degrees.has(third);
+  /** Whole chords with pauses between them. */
+  private block(chords: Chord[], isStart: boolean, isEnd: boolean): Event[] {
+    const beats = isEnd ? this.layOut(this.chordLengths(chords)) : this.chordRhythm(chords, isStart);
+    let previous: Chord | undefined;
+    return beats.map(({t, dur, rest}) => {
+      const chord = this.chordAt(chords, t);
+      const changesShape = this.level >= 4 && dur >= 6 && this.random.chance(this.level / 12);
+      if (!rest && (chord !== previous || changesShape)) {
+        this.voicing = this.chordShape(chord, isStart || isEnd, chord === previous);
+        previous = chord;
+      }
+      const notes = rest ? [] : this.voicing.map(s => noteIn(this.key, chord, s));
+      return {t, dur, notes, position: this.leftHome};
     });
-    this.voicing = this.random.pick(shapes, shape => {
-      const travel = this.voicing.length === 3 ? sum(shape.map((s, i) => Math.abs(s - this.voicing[i]))) : 0;
+  }
+
+  /** Keeps a rhythm for a few bars so that it sounds like a pattern. */
+  private chordRhythm(chords: Chord[], isStart: boolean): Beat[] {
+    const isLong = this.random.chance(this.level < 2 ? 0.4 : 0.15);
+    if (isLong) return this.layOut(this.chordLengths(chords));
+    const kept = this.chordBeats;
+    if (kept?.chordCount === chords.length && this.random.chance(0.4)) return kept.beats;
+    for (;;) {
+      const beats = this.rhythm(chords.length > 1, CHORD_CELLS, isStart || this.level < 5);
+      const heard = new Set(beats.filter(b => !b.rest).map(b => this.chordAt(chords, b.t)));
+      if (heard.size < chords.length) continue;
+      this.chordBeats = {beats, chordCount: chords.length};
+      return beats;
+    }
+  }
+
+  /** Picks the notes of a chord, close to the chord before it. Advanced players with a wide hand get four notes. */
+  private chordShape(chord: Chord, needsRoot: boolean, mustChange: boolean): number[] {
+    const {key, leftHome, voicing} = this;
+    const [root, third] = chord.tones;
+    const isWide = this.grade.reach > 6;
+    const tones = steps(leftHome).filter(s => isTone(key, chord, s));
+    const sizes = isWide && this.level >= 7 ? [3, 4] : [3];
+    const shapes = sizes.flatMap(size => subsets(tones, size)).filter(shape => {
+      const degrees = new Set(shape.map(s => degreeOf(key, s)));
+      const isNew = !mustChange || shape.join() !== voicing.join();
+      const fits = shape.at(-1)! - shape[0] <= (isWide ? OCTAVE : 5);
+      return isNew && fits && degrees.size >= 3 && degrees.has(root) && degrees.has(third);
+    });
+    if (!shapes.length) return voicing;
+    return this.random.pick(shapes, shape => {
+      const travel = voicing.length > 2 ? Math.abs(sum(shape) / shape.length - sum(voicing) / voicing.length) : 0;
       const isRootPosition = degreeOf(key, shape[0]) === root;
       const isMuddy = shape[0] < 18 && shape[1] - shape[0] < 4;
-      return Math.exp(-travel / 2) * (needsRoot && !isRootPosition ? 0.01 : 1) * (isMuddy ? 0.3 : 1);
+      return Math.exp(-travel * 1.5) * (needsRoot && !isRootPosition ? 0.01 : 1) * (isMuddy ? 0.3 : 1);
     });
-    const strikes = this.level >= 4 && from < meter.split && to > meter.split ? [from, meter.split] : [from];
-    return strikes.map((beat, i) => ({
-      t: starts[beat],
-      dur: sum(meter.beats.slice(beat, strikes[i + 1] ?? to)),
-      notes: this.voicing.map(s => noteIn(key, chord, s)),
-      position: leftHome,
-    }));
   }
 
   private chooseBass(chord: Chord, style: Style, needsRoot: boolean): number {
