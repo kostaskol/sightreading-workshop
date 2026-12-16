@@ -1,4 +1,6 @@
-import {GRADES, type Accompaniment, type Grade} from './grades.ts';
+import {
+  ACCOMPANIMENTS, GRADES, RHYTHMS, type Accompaniment, type Focus, type Grade, type Rhythm, type Technique,
+} from './grades.ts';
 import {Random} from './random.ts';
 import {
   barLength, degreeOf, dominantOf, isTone, KEYS, METERS, noteIn, semitone, sum, triad,
@@ -32,7 +34,8 @@ export interface Piece {
   bars: Bar[];
 }
 
-export interface Settings {
+/** The level fills in any part of the focus that is left out. */
+export interface Settings extends Partial<Focus> {
   grade: number;
   key: string;
   meter: string;
@@ -61,38 +64,40 @@ interface Cell {
   /** Ticks. Negative is a rest. */
   d: number[];
   weight: number;
-  from: number;
+  needs?: Rhythm[];
+  /** Long runs wait for this level. */
+  from?: number;
   triplet?: boolean;
 }
 
 const CELLS: Record<number, Cell[]> = {
   12: [
-    {d: [12], weight: 5, from: 0},
-    {d: [6, 6], weight: 3, from: 0},
-    {d: [-12], weight: 0.4, from: 3},
-    {d: [6, 3, 3], weight: 1, from: 3},
-    {d: [3, 3, 6], weight: 0.7, from: 3},
-    {d: [9, 3], weight: 0.8, from: 4},
-    {d: [3, 3, 3, 3], weight: 0.8, from: 4},
-    {d: [-6, 6], weight: 0.6, from: 5},
-    {d: [3, 6, 3], weight: 0.4, from: 5},
-    {d: [4, 4, 4], weight: 0.8, from: 6, triplet: true},
+    {d: [12], weight: 5},
+    {d: [6, 6], weight: 3},
+    {d: [-12], weight: 0.4, needs: ['rests']},
+    {d: [6, 3, 3], weight: 1, needs: ['sixteenths']},
+    {d: [3, 3, 6], weight: 0.7, needs: ['sixteenths']},
+    {d: [9, 3], weight: 0.8, needs: ['dottedEighths']},
+    {d: [3, 3, 3, 3], weight: 0.8, needs: ['sixteenths'], from: 4},
+    {d: [-6, 6], weight: 0.6, needs: ['rests', 'syncopation']},
+    {d: [3, 6, 3], weight: 0.4, needs: ['sixteenths', 'syncopation']},
+    {d: [4, 4, 4], weight: 0.8, needs: ['triplets'], triplet: true},
   ],
   18: [
-    {d: [18], weight: 3, from: 0},
-    {d: [12, 6], weight: 3, from: 0},
-    {d: [6, 6, 6], weight: 3, from: 0},
-    {d: [12, -6], weight: 0.4, from: 3},
-    {d: [6, 6, 3, 3], weight: 0.6, from: 3},
-    {d: [9, 3, 6], weight: 0.6, from: 4},
-    {d: [6, 12], weight: 0.4, from: 5},
-    {d: [6, 3, 3, 6], weight: 0.6, from: 5},
-    {d: [3, 3, 3, 3, 3, 3], weight: 0.4, from: 6},
+    {d: [18], weight: 3},
+    {d: [12, 6], weight: 3},
+    {d: [6, 6, 6], weight: 3},
+    {d: [12, -6], weight: 0.4, needs: ['rests']},
+    {d: [6, 6, 3, 3], weight: 0.6, needs: ['sixteenths']},
+    {d: [9, 3, 6], weight: 0.6, needs: ['dottedEighths']},
+    {d: [6, 12], weight: 0.4, needs: ['syncopation']},
+    {d: [6, 3, 3, 6], weight: 0.6, needs: ['sixteenths'], from: 5},
+    {d: [3, 3, 3, 3, 3, 3], weight: 0.4, needs: ['sixteenths'], from: 6},
   ],
   24: [
-    {d: [24], weight: 2, from: 0},
-    {d: [18, 6], weight: 2.5, from: 2},
-    {d: [6, 12, 6], weight: 1, from: 5},
+    {d: [24], weight: 2},
+    {d: [18, 6], weight: 2.5, needs: ['dottedQuarters']},
+    {d: [6, 12, 6], weight: 1, needs: ['syncopation']},
   ],
 };
 
@@ -121,24 +126,57 @@ const steps = ([lo, hi]: Position) => Array.from({length: hi - lo + 1}, (_, i) =
 const beatStarts = (m: Meter) => m.beats.map((_, i) => sum(m.beats.slice(0, i)));
 const soundingAt = (events: Event[], t: number) => events.find(e => e.t <= t && t < e.t + e.dur)?.notes ?? [];
 
+/** Chosen rhythms that cannot be written in this time signature, such as triplets in 6/8. */
+export function misfits(techniques: Technique[], meterName: string): Rhythm[] {
+  const {beats, pairs} = METERS[meterName];
+  const cells = [...beats, ...(pairs.length ? [24] : [])].flatMap(size => CELLS[size]);
+  const isPossible = (rhythm: Rhythm) => {
+    if (rhythm === 'ties' || (rhythm === 'dottedQuarters' && beats.includes(18))) return true;
+    return cells.some(c => c.needs?.every(n => n === rhythm));
+  };
+  return (Object.keys(RHYTHMS) as Rhythm[]).filter(r => techniques.includes(r) && !isPossible(r));
+}
+
+/** Left-hand patterns that need no chord tones above the bass. */
+const PLAIN: Accompaniment[] = ['held', 'two'];
+
+const ATTEMPTS = 40;
+
+/** Keeps the first piece that uses every chosen technique, or else the one that uses the most. */
 export function generate(settings: Settings): Piece {
   const random = new Random(settings.seed);
   const key = KEYS[settings.key];
   const meter = METERS[settings.meter];
-  const level = settings.grade;
-  const grade = GRADES[level];
-  const composer = new Composer(random, key, meter, level, grade);
-  return {key, meter, bars: composer.compose(settings.bars)};
+  const base = GRADES[settings.grade];
+  const {techniques = base.techniques, moves = base.moves, reach = base.reach} = settings;
+  const grade = {...base, techniques, moves, reach};
+
+  const impossible = misfits(techniques, settings.meter);
+  const wanted = techniques.filter(t => !(t in ACCOMPANIMENTS) && !impossible.includes(t as Rhythm));
+  let best: Composer | undefined;
+  for (let i = 0; i < ATTEMPTS; i++) {
+    const composer = new Composer(random, key, meter, settings.grade, grade);
+    composer.compose(settings.bars);
+    if (!best || composer.used.size > best.used.size) best = composer;
+    if (wanted.every(t => best!.used.has(t))) break;
+  }
+  return {key, meter, bars: best!.bars};
 }
 
 class Composer {
   private readonly starts: number[];
   private readonly length: number;
-  private readonly bars: Bar[] = [];
+  readonly bars: Bar[] = [];
+  /** Techniques that made it into the piece. */
+  readonly used = new Set<Technique>();
   private readonly roots: number[][] = [];
   private readonly rightHome: Position;
   private leftHome: Position;
-  /** From Grade 5 the left hand goes wherever the bass line leads. Before that it keeps to five-finger positions. */
+  private readonly left: Accompaniment[];
+  private readonly leftReach: number;
+  /** The left hand plays whole chords, so it needs positions that hold them. */
+  private readonly isFull: boolean;
+  /** A wide hand that moves every bar goes wherever the bass line leads. Otherwise it keeps to set positions. */
   private readonly leftRoams: boolean;
   private last: {step: number; onset: Onset} | null = null;
   private bass = 0;
@@ -155,14 +193,21 @@ class Composer {
     this.level = level;
     this.grade = grade;
     this.starts = beatStarts(meter);
+    // In 6/8 and its relatives, the beat itself is a dotted quarter.
+    if (meter.beats.includes(18)) this.used.add('dottedQuarters');
     this.length = barLength(meter);
-    this.rightHome = this.home(grade.shift ? 29 : 28);
-    this.leftHome = this.home(17);
-    this.leftRoams = level >= 5;
+    this.left = grade.techniques.filter(t => t in ACCOMPANIMENTS) as Accompaniment[];
+    this.isFull = this.left.some(s => !PLAIN.includes(s));
+    this.leftReach = this.left.includes('octaves') ? OCTAVE + 1 : grade.reach;
+    this.leftRoams = this.left.length > 0 && this.leftReach > 5 && grade.moves === 1;
+    const lowest = grade.moves ? 29 : 28;
+    this.rightHome = this.home(this.has('threes') ? this.fullBases(lowest) : this.tonicBases(lowest), grade.reach);
+    const leftStart = this.isFull ? this.fullBases(22 - this.leftReach, [0]) : this.leftBases();
+    this.leftHome = this.home(leftStart, this.leftReach);
     this.bass = this.leftHome[0];
   }
 
-  compose(count: number): Bar[] {
+  compose(count: number) {
     const form = FORMS[count / PHRASE];
     const styles = this.styles(form);
     const leaders: Record<string, 'left' | 'right'> = {};
@@ -182,16 +227,25 @@ class Composer {
       });
     }
     if (this.key.minor) this.smoothMinorSixths();
-    if (this.level >= 2) this.tieAcrossBars();
+    if (this.has('ties')) this.tieAcrossBars();
     if (this.leftRoams) this.trackLeftPositions();
-    return this.bars;
+    if (this.hasChromaticNote()) this.used.add('chromatic');
   }
 
-  /** A five-finger position that contains the key note. Beginners start exactly on it. */
-  private home(lowest: number): Position {
-    const tonic = lowest + ((this.key.letter - lowest) % 7 + 7) % 7;
-    const base = this.level === 0 ? tonic : this.random.pick(this.tonicBases(lowest));
-    return [base, base + this.grade.span - 1];
+  private has(technique: Technique): boolean {
+    return this.grade.techniques.includes(technique);
+  }
+
+  /** Minor keys raise their sixth and seventh notes at every level, so those do not count. */
+  private hasChromaticNote(): boolean {
+    const notes = this.bars.flatMap(b => [...b.right, ...b.left]).flatMap(e => e.notes);
+    return notes.some(n => n.alt && !(this.key.minor && n.alt === 1 && degreeOf(this.key, n.step) >= 5));
+  }
+
+  /** Beginners start exactly on the key note. */
+  private home(bases: number[], reach: number): Position {
+    const base = this.level === 0 ? bases.find(b => degreeOf(this.key, b) === 0)! : this.random.pick(bases);
+    return [base, base + reach - 1];
   }
 
   /** Lowest notes of the five-finger positions that reach the key note. */
@@ -199,12 +253,22 @@ class Composer {
     return steps([lowest, lowest + 6]).filter(base => (this.key.letter - base + 70) % 7 < 5);
   }
 
+  /** Positions with a main chord root under the lowest finger, so whole chords fit under the hand. */
+  private fullBases(lowest: number, roots = this.grade.moves ? [0, 3, 4] : [0]): number[] {
+    return this.tonicBases(lowest).filter(b => roots.includes(degreeOf(this.key, b)));
+  }
+
+  private leftBases(): number[] {
+    return this.isFull ? this.fullBases(22 - this.leftReach) : this.tonicBases(22 - this.leftReach);
+  }
+
   private styles(form: string): Record<string, Accompaniment> {
     const result: Record<string, Accompaniment> = {};
     let previous: Accompaniment | undefined;
     for (const letter of new Set(form)) {
-      if (!this.grade.left.length) break;
-      previous = this.random.pick(this.grade.left.filter(s => s !== previous));
+      if (!this.left.length) break;
+      const fresh = this.left.filter(s => s !== previous);
+      previous = this.random.pick(fresh.length ? fresh : this.left);
       result[letter] = previous;
     }
     return result;
@@ -240,10 +304,10 @@ class Composer {
       const rhythm = reuse ? rhythms[0] : isCadence ? this.cadenceRhythm(isEnd) : this.rhythm(chords[i].length > 1);
       rhythms.push(rhythm);
 
-      const alternating = !this.grade.left.length;
+      const alternating = !this.left.length;
       const hand = alternating && (i < 2) === (plan.leader === 'left') ? 'left' : 'right';
       const position = hand === 'left' ? this.leftHome : this.rightPosition(bar, i);
-      this.moveLeft(bar, i);
+      this.moveLeft(bar, i, chords[i][0]);
       const style = isEnd ? this.closing() : plan.style!;
       const left = alternating ? [] : this.accompany(chords[i], style, bar === 0 || isEnd);
       this.bars.push({chords: chords[i], right: [], left});
@@ -274,7 +338,7 @@ class Composer {
   private resumeAfterCopy() {
     const bar = this.bars.length - 1;
     const {right, left, chords} = this.bars[bar];
-    const hand = this.grade.left.length || right.length ? 'right' : 'left';
+    const hand = this.left.length || right.length ? 'right' : 'left';
     const event = (hand === 'right' ? right : left).findLast(e => e.notes.length)!;
     this.last = {
       step: event.notes.at(-1)!.step,
@@ -283,7 +347,7 @@ class Composer {
         position: event.position, hand, beforeRest: false, favourTonic: false,
       },
     };
-    const bass = this.grade.left.length ? left.findLast(e => e.notes.length) : undefined;
+    const bass = this.left.length ? left.findLast(e => e.notes.length) : undefined;
     if (bass) {
       this.bass = bass.notes[0].step;
       this.leftHome = bass.position;
@@ -326,10 +390,15 @@ class Composer {
       if (b < from) return triad(root);
       const next = flat[index + 1];
       const isHalfCadence = b === PHRASE - 1 && !closes;
-      if (root === 4) return dominantOf(key, 0, !isHalfCadence && random.chance(grade.seventh));
+      // A still five-finger hand reaches only two notes of a plain dominant. The seventh adds a third.
+      const needsSeventh = this.isFull && !grade.moves && this.leftReach === 5;
+      if (root === 4) {
+        return dominantOf(key, 0, needsSeventh || (!isHalfCadence && random.chance(grade.seventh)));
+      }
       // The second chord of a minor key is diminished, so nothing can act as its dominant.
       const canBorrow = index > 0 && next > 0 && next !== root && next !== 2 && !(key.minor && next === 1);
-      if (canBorrow && random.chance(grade.chromatic)) return dominantOf(key, next, true);
+      const borrows = canBorrow && this.has('chromatic') && random.chance(grade.chromatic || 0.5);
+      if (borrows) return dominantOf(key, next, true);
       return triad(root);
     }));
   }
@@ -347,9 +416,16 @@ class Composer {
     return this.layOut(durations);
   }
 
-  private cell(size: number, isDownbeat: boolean): Cell {
-    const options = CELLS[size].filter(c => c.from <= this.level && !(isDownbeat && c.d[0] < 0));
-    return this.random.pick(options, c => c.weight * c.d.length ** (this.level / 6));
+  private cell(size: number, startsWithNote: boolean): Cell {
+    const options = CELLS[size].filter(c => {
+      return (c.from ?? 0) <= this.level && (c.needs ?? []).every(n => this.has(n)) && !(startsWithNote && c.d[0] < 0);
+    });
+    const cell = this.random.pick(options, c => {
+      const isNew = c.needs?.some(n => !this.used.has(n));
+      return c.weight * c.d.length ** (this.level / 6) * (isNew ? 3 : 1);
+    });
+    cell.needs?.forEach(n => this.used.add(n));
+    return cell;
   }
 
   private cadenceRhythm(isEnd: boolean): Beat[] {
@@ -360,7 +436,7 @@ class Composer {
     const tail = beats.slice(cut);
     if (isEnd || this.random.chance(0.5)) return this.layOut([long, {d: -sum(tail)}]);
     return this.layOut([long, ...tail.flatMap(b => {
-      const cell = this.cell(b, false);
+      const cell = this.cell(b, true);
       return cell.d.map(d => ({d, triplet: cell.triplet}));
     })]);
   }
@@ -375,30 +451,34 @@ class Composer {
   }
 
   private rightPosition(bar: number, inPhrase: number): Position {
-    const {shift, span} = this.grade;
-    if (!shift) return this.rightHome;
-    const current = this.bars[bar - 1]?.right[0].position ?? this.rightHome;
-    if (bar === 0 || inPhrase % shift.everyBars) return current;
-    const reachesCadence = inPhrase + shift.everyBars >= PHRASE;
-    const options = steps([29, 32 + this.level]).filter(base => {
+    const {moves, reach, jump} = this.grade;
+    if (!moves) return this.rightHome;
+    const current = this.bars.findLast(b => b.right.length)?.right[0].position ?? this.rightHome;
+    if (bar === 0 || inPhrase % moves) return current;
+    const reachesCadence = inPhrase + moves >= PHRASE;
+    const options = steps([29, 32 + Math.max(this.level, 3)]).filter(base => {
       const distance = Math.abs(base - current[0]);
-      const hasTonic = steps([base, base + span - 1]).some(s => degreeOf(this.key, s) === 0);
-      return distance > 0 && distance <= shift.max && (hasTonic || !reachesCadence);
+      const hasTonic = steps([base, base + reach - 1]).some(s => degreeOf(this.key, s) === 0);
+      return distance > 0 && distance <= jump && (hasTonic || !reachesCadence);
     });
     const base = this.random.pick(options);
-    return [base, base + span - 1];
+    return [base, base + reach - 1];
   }
 
-  private moveLeft(bar: number, inPhrase: number) {
-    const {shift} = this.grade;
-    if (!shift || this.leftRoams || bar === 0 || inPhrase % shift.everyBars) return;
-    const options = this.tonicBases(17).filter(base => base !== this.leftHome[0]);
-    const base = this.random.pick(options, o => Math.exp(-Math.abs(o - this.leftHome[0]) / 2));
-    this.leftHome = [base, base + 4];
+  private moveLeft(bar: number, inPhrase: number, chord: Chord) {
+    const {moves} = this.grade;
+    if (!moves || this.leftRoams || bar === 0 || inPhrase % moves) return;
+    const options = this.leftBases().filter(base => base !== this.leftHome[0]);
+    const base = this.random.pick(options, o => {
+      const tones = steps([o, o + this.leftReach - 1]).filter(s => isTone(this.key, chord, s)).length;
+      return Math.exp(-Math.abs(o - this.leftHome[0]) / 2) * (tones > 2 ? 1 : 0.1);
+    });
+    this.leftHome = [base, base + this.leftReach - 1];
   }
 
   private closing(): Accompaniment {
-    return this.level >= 3 ? 'dyad' : 'held';
+    const playsChords = (['dyad', 'oompah', 'octaves', 'triads'] as const).some(s => this.left.includes(s));
+    return playsChords ? 'dyad' : 'held';
   }
 
   private accompany(chords: Chord[], style: Accompaniment, needsRoot: boolean): Event[] {
@@ -414,12 +494,13 @@ class Composer {
   private pattern(chord: Chord, style: Accompaniment, from: number, to: number, needsRoot: boolean): Event[] {
     const {key, starts} = this;
     const bass = this.chooseBass(chord, style, needsRoot);
-    const reach: Position = this.leftRoams ? [bass + 1, Math.min(bass + 7, 28)] : this.leftHome;
+    const reach: Position = this.leftRoams ? [bass + 1, Math.min(bass + OCTAVE, 28)] : this.leftHome;
     const others = steps(reach).filter(s => s !== bass && isTone(key, chord, s));
     const higher = others.filter(s => s > bass);
     // Close thirds sound muddy low on the keyboard.
     const open = higher.filter(s => bass >= 19 || s - bass >= 4);
-    const upper = [open, higher, [bass]].find(list => list.length)!;
+    const needed = style === 'dyad' ? 1 : 2;
+    const upper = open.length >= needed ? open : higher.length ? higher : [bass];
     const above = (i: number) => upper[Math.min(i, upper.length - 1)];
     const beats = this.meter.beats.slice(from, to);
     const total = sum(beats);
@@ -450,7 +531,7 @@ class Composer {
       case 'oompah':
       case 'octaves':
         beats.forEach((beat, i) => {
-          const low = style === 'octaves' && bass + 7 <= 28 ? [bass, bass + 7] : [bass];
+          const low = style === 'octaves' && bass + OCTAVE <= reach[1] ? [bass, bass + OCTAVE] : [bass];
           if (beat === 18) {
             play(12, ...low);
             play(6, above(0), above(1));
@@ -466,8 +547,9 @@ class Composer {
         break;
       case 'alberti':
         beats.forEach((beat, i) => {
+          const middle = upper.length > 1 ? above(0) : bass;
           if (beat === 18) [bass, above(0), above(1)].forEach(s => play(6, s));
-          else (i % 2 ? [above(0), above(1)] : [bass, above(1)]).forEach(s => play(6, s));
+          else (i % 2 ? [middle, above(1)] : [bass, above(1)]).forEach(s => play(6, s));
         });
         break;
       case 'broken': {
@@ -489,6 +571,11 @@ class Composer {
       let weight = [6, needsRoot ? 0.001 : 1.5, leftRoams ? 0.0001 : 0.1, 0.0001][role];
       weight *= Math.exp(-Math.abs(step - previous) / 3);
       if (thick && step < 18) weight *= 0.2;
+      if (!leftRoams && !PLAIN.includes(style)) {
+        const above = steps([step + 1, range[1]]).filter(s => isTone(key, chord, s)).length;
+        weight *= [0.0002, 0.4, 1][Math.min(above, 2)];
+        if (style === 'octaves' && step + OCTAVE <= range[1]) weight *= 8;
+      }
       return weight;
     });
     return this.bass;
@@ -558,7 +645,7 @@ class Composer {
       if (gap === 0 && onset.chord.dominant && degreeOf(key, step) === onset.chord.tones[1]) weight *= 0.05;
     }
     const middle = (onset.position[0] + onset.position[1]) / 2;
-    return weight * Math.exp(-(((step - middle) / this.grade.span) ** 2));
+    return weight * Math.exp(-(((step - middle) / this.grade.reach) ** 2));
   }
 
   /** How natural it is to go from one note to the next. Never zero, so a line always exists. */
@@ -621,12 +708,15 @@ class Composer {
     const notes = [noteIn(key, onset.chord, top)];
     const isHeld = this.starts.includes(onset.t) && onset.dur >= 12;
     if (onset.hand !== 'right' || !isHeld || !isTone(key, onset.chord, top)) return notes;
-    if (!random.chance(this.grade.chords)) return notes;
-    const extra = this.level >= 8 && random.chance(0.4) ? 2 : 1;
+    const [pairs, threes] = [this.has('pairs'), this.has('threes')];
+    if (!(pairs || threes) || !random.chance(this.grade.chords || 0.3)) return notes;
+    const extra = threes && (!pairs || random.chance(0.4)) ? 2 : 1;
     const leading = onset.chord.dominant ? onset.chord.tones[1] : -1;
     const under = steps([onset.position[0], top - 1])
       .filter(s => isTone(key, onset.chord, s) && degreeOf(key, s) !== leading && top - s > 1)
       .slice(-extra);
+    if (!under.length || (under.length === 1 && !pairs)) return notes;
+    this.used.add(under.length === 1 ? 'pairs' : 'threes');
     return [...under.map(s => noteIn(key, onset.chord, s)), ...notes];
   }
 
@@ -653,7 +743,9 @@ class Composer {
       const last = bar.right.at(-1);
       if (!next || !last || (i + 1) % PHRASE === 0 || last.notes.length !== 1 || next.notes.length !== 1) return;
       const isSame = last.notes[0].step === next.notes[0].step && last.notes[0].alt === next.notes[0].alt;
-      if (isSame && this.random.chance(0.5)) last.tie = true;
+      if (!isSame || (this.used.has('ties') && this.random.chance(0.5))) return;
+      last.tie = true;
+      this.used.add('ties');
     });
   }
 

@@ -1,7 +1,9 @@
 import abcjs from 'abcjs';
 import {fitSheet, toAbc} from './abc.ts';
-import {BAR_COUNTS, generate, type Piece, type Settings} from './generate.ts';
-import {GRADES} from './grades.ts';
+import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
+import {
+  ACCOMPANIMENTS, CHORDS, GRADES, NOTES, RHYTHMS, TECHNIQUES, type Focus, type Technique,
+} from './grades.ts';
 import {KEYS, METERS} from './theory.ts';
 
 const form = document.querySelector<HTMLFormElement>('#settings')!;
@@ -10,7 +12,7 @@ const about = document.querySelector<HTMLElement>('#about')!;
 const sheet = document.querySelector<HTMLElement>('#sheet')!;
 const card = sheet.parentElement!;
 
-const fields = form.elements as unknown as Record<'grade' | 'bars', HTMLSelectElement> & {
+const fields = form.elements as unknown as Record<'grade' | 'bars' | 'moves' | 'reach', HTMLSelectElement> & {
   fingers: HTMLInputElement;
 };
 
@@ -44,9 +46,48 @@ function picker(name: string, plural: string, options: [value: string, text: str
 const keys = picker('key', 'keys', Object.entries(KEYS).map(([id, k]) => [id, k.name]));
 const meters = picker('meter', 'times', Object.keys(METERS).map(m => [m, m]));
 
+function techniqueBoxes(group: string, names: Partial<Record<Technique, string>>) {
+  return Object.entries(names).map(([value, text]) => {
+    const box = Object.assign(document.createElement('input'), {type: 'checkbox', value});
+    const level = document.createElement('small');
+    level.textContent = GRADES.find(g => g.techniques.includes(value as Technique))!.name;
+    const label = document.createElement('label');
+    label.append(box, text, level);
+    document.querySelector(`#${group}`)!.append(label);
+    return box;
+  });
+}
+
+const boxes = [
+  ...techniqueBoxes('rhythm', RHYTHMS),
+  ...techniqueBoxes('right', CHORDS),
+  ...techniqueBoxes('left', ACCOMPANIMENTS),
+  ...techniqueBoxes('both', NOTES),
+];
+const clear = document.querySelector<HTMLElement>('#clear')!;
+const reset = document.querySelector<HTMLElement>('#reset')!;
+
+const getFocus = (): Focus => ({
+  techniques: boxes.filter(b => b.checked).map(b => b.value as Technique),
+  moves: Number(fields.moves.value),
+  reach: Number(fields.reach.value),
+});
+
+function setFocus({techniques, moves, reach}: Focus) {
+  for (const box of boxes) box.checked = techniques.includes(box.value as Technique);
+  fields.moves.value = `${moves}`;
+  fields.reach.value = `${reach}`;
+}
+
+function isLevelDefault({techniques, moves, reach}: Focus, grade: number): boolean {
+  const level = GRADES[grade];
+  return moves === level.moves && reach === level.reach && techniques.length === level.techniques.length
+    && techniques.every(t => level.techniques.includes(t));
+}
+
 const DEFAULTS = {grade: '2', bars: '8'};
 
-type Address = Settings & {fingers: boolean; keys: string[]; meters: string[]};
+type Address = Settings & Focus & {fingers: boolean; keys: string[]; meters: string[]};
 
 /** The address holds the whole piece, so Back, reload and shared links all work. */
 function readAddress(): Address {
@@ -62,10 +103,20 @@ function readAddress(): Address {
     const current = [params.get(one) ?? undefined, pool[0]].find(isKnown) ?? fallback;
     return {current, pool: pool.length ? pool : [current]};
   };
+  const grade = Number(read('grade'));
+  const level = GRADES[grade];
+  const readNumber = (name: 'moves' | 'reach') => {
+    const value = params.get(name);
+    return [...fields[name].options].some(o => o.value === value) ? Number(value) : level[name];
+  };
+  const chosen = params.get('techniques')?.split(',').filter(t => Object.hasOwn(TECHNIQUES, t)) as Technique[];
   const key = readPool('key', 'keys', KEYS, 'C');
   const meter = readPool('meter', 'meters', METERS, '4/4');
   return {
-    grade: Number(read('grade')),
+    grade,
+    techniques: chosen ?? level.techniques,
+    moves: readNumber('moves'),
+    reach: readNumber('reach'),
     key: key.current,
     keys: key.pool,
     meter: meter.current,
@@ -78,8 +129,15 @@ function readAddress(): Address {
 
 function address({key, meter, seed}: Pick<Settings, 'key' | 'meter' | 'seed'>): string {
   const {grade, bars, fingers} = fields;
+  const focus = getFocus();
+  const isDefault = isLevelDefault(focus, Number(grade.value));
   return '#' + new URLSearchParams({
     grade: grade.value,
+    ...(!isDefault && {
+      techniques: focus.techniques.join(),
+      moves: `${focus.moves}`,
+      reach: `${focus.reach}`,
+    }),
     key,
     keys: keys.get().join(),
     meter,
@@ -101,6 +159,8 @@ function newPiece() {
 function fillForm(): Address {
   const settings = readAddress();
   fields.grade.value = `${settings.grade}`;
+  setFocus(settings);
+  reset.textContent = `Reset to ${GRADES[settings.grade].name}`;
   keys.set(settings.keys);
   meters.set(settings.meters);
   fields.bars.value = `${settings.bars}`;
@@ -108,14 +168,35 @@ function fillForm(): Address {
   return settings;
 }
 
+const MOVES: Record<number, string> = {
+  0: 'Each hand stays in place.',
+  4: 'Each hand moves every four bars.',
+  2: 'Each hand moves every two bars.',
+  1: 'The hands move almost every bar.',
+};
+
+function describe(settings: Address): string {
+  const {name, summary, newKeys} = GRADES[settings.grade];
+  if (isLevelDefault(settings, settings.grade)) {
+    return newKeys ? `${summary} New keys at this level: ${newKeys}.` : summary;
+  }
+  const names = settings.techniques.filter(t => !(t in ACCOMPANIMENTS)).map(t => TECHNIQUES[t].toLowerCase());
+  const list = new Intl.ListFormat('en').format(names);
+  const content = names.length > 4 ? `${names.length} techniques` : list || 'plain rhythms, one note at a time';
+  const takesTurns = settings.techniques.length === names.length;
+  return [
+    `Your mix on ${name}: ${content}.`,
+    takesTurns && 'Hands take turns.',
+    MOVES[settings.moves],
+  ].filter(Boolean).join(' ');
+}
+
 function show() {
   const settings = fillForm();
-  const grade = GRADES[settings.grade];
   title.textContent = `${KEYS[settings.key].name}, ${settings.meter}`;
-  about.textContent = grade.newKeys
-    ? `${grade.summary} New keys at this level: ${grade.newKeys}.`
-    : grade.summary;
-
+  const unused = misfits(settings.techniques, settings.meter).map(t => TECHNIQUES[t].toLowerCase());
+  about.textContent = describe(settings);
+  if (unused.length) about.append(` Not possible in ${settings.meter}: ${unused.join(', ')}.`);
   draw(generate(settings), settings);
 }
 
@@ -156,7 +237,16 @@ form.addEventListener('submit', event => {
   event.preventDefault();
   newPiece();
 });
+clear.addEventListener('click', () => {
+  setFocus({techniques: [], moves: 0, reach: 5});
+  newPiece();
+});
+reset.addEventListener('click', () => {
+  setFocus(GRADES[Number(fields.grade.value)]);
+  newPiece();
+});
 form.addEventListener('change', event => {
+  if (event.target === fields.grade) setFocus(GRADES[Number(fields.grade.value)]);
   const current = readAddress();
   const isPool = (event.target as HTMLElement).closest('.choices');
   const stillFits = keys.get().includes(current.key) && meters.get().includes(current.meter);

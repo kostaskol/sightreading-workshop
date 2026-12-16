@@ -1,17 +1,58 @@
-export type Accompaniment = 'held' | 'two' | 'dyad' | 'oompah' | 'alberti' | 'broken' | 'octaves' | 'triads';
+/** Left-hand patterns. Each section of a piece uses one. */
+export const ACCOMPANIMENTS = {
+  held: 'Long single notes',
+  two: 'Two notes per bar',
+  dyad: 'Long two-note chords',
+  oompah: 'Bass note, then chord',
+  alberti: 'Alberti bass',
+  broken: 'Broken chords',
+  octaves: 'Octaves',
+  triads: 'Three-note chords',
+};
 
-export interface Grade {
+export const RHYTHMS = {
+  dottedQuarters: 'Dotted quarter notes',
+  ties: 'Ties across bars',
+  rests: 'Rests inside phrases',
+  sixteenths: 'Sixteenth notes',
+  dottedEighths: 'Dotted eighth notes',
+  syncopation: 'Syncopation',
+  triplets: 'Triplets',
+};
+
+export const CHORDS = {
+  pairs: 'Two-note chords',
+  threes: 'Three-note chords',
+};
+
+export const NOTES = {
+  chromatic: 'Notes outside the key',
+};
+
+export const TECHNIQUES = {...RHYTHMS, ...CHORDS, ...ACCOMPANIMENTS, ...NOTES};
+
+export type Accompaniment = keyof typeof ACCOMPANIMENTS;
+export type Rhythm = keyof typeof RHYTHMS;
+export type Technique = keyof typeof TECHNIQUES;
+
+/** What the player can change on top of a level. */
+export interface Focus {
+  /** Without a left-hand pattern, the hands take turns. */
+  techniques: Technique[];
+  /** How often the hands move to a new position. 0 keeps them in place. */
+  moves: number;
+  /** Keys under one hand at one time. 5 is one finger per key. */
+  reach: number;
+}
+
+export interface Grade extends Focus {
   name: string;
   experience: string;
   summary: string;
   /** Keys ABRSM adds at this level. Empty when there are none. */
   newKeys: string;
-  /** Keys under the right hand at one time. 5 is one finger per key. */
-  span: number;
-  /** How often the right hand may move, and how far in staff steps. Null keeps it in place. */
-  shift: {everyBars: number; max: number} | null;
-  /** Left-hand patterns. Empty means the hands take turns. */
-  left: Accompaniment[];
+  /** Furthest move of the right hand, in staff steps. */
+  jump: number;
   /** Chord roots in use, as scale degrees from 0. */
   roots: number[];
   twoChordBars: number;
@@ -29,7 +70,8 @@ export const GRADES: Grade[] = [
     experience: 'first months',
     summary: 'Hands take turns. Each hand stays on the first five notes of the key.',
     newKeys: 'C major, D minor',
-    span: 5, shift: null, left: [], roots: [0, 3, 4],
+    techniques: [],
+    moves: 0, reach: 5, jump: 3, roots: [0, 3, 4],
     twoChordBars: 0, seventh: 0, chromatic: 0, chords: 0,
   },
   {
@@ -37,7 +79,8 @@ export const GRADES: Grade[] = [
     experience: 'about 1 year',
     summary: 'Hands take turns. Each hand stays in one five-finger position, anywhere in the key.',
     newKeys: 'G and F major, A minor',
-    span: 5, shift: null, left: [], roots: [0, 3, 4],
+    techniques: [],
+    moves: 0, reach: 5, jump: 3, roots: [0, 3, 4],
     twoChordBars: 0, seventh: 0, chromatic: 0, chords: 0,
   },
   {
@@ -45,7 +88,10 @@ export const GRADES: Grade[] = [
     experience: 'about 2 years',
     summary: 'Hands play together. Each hand stays in one five-finger position. Dotted rhythms and ties.',
     newKeys: 'D major, E and G minor',
-    span: 5, shift: null, left: ['held', 'two'], roots: [0, 1, 3, 4, 5],
+    techniques: [
+      'dottedQuarters', 'ties', 'held', 'two',
+    ],
+    moves: 0, reach: 5, jump: 3, roots: [0, 1, 3, 4, 5],
     twoChordBars: 0, seventh: 0, chromatic: 0, chords: 0,
   },
   {
@@ -53,7 +99,10 @@ export const GRADES: Grade[] = [
     experience: 'about 3 years',
     summary: 'Each hand moves to a new position every four bars. Two-note chords and simple sixteenths.',
     newKeys: 'A, B♭ and E♭ major, B minor',
-    span: 5, shift: {everyBars: 4, max: 3}, left: ['held', 'two', 'dyad'], roots: [0, 1, 2, 3, 4, 5],
+    techniques: [
+      'dottedQuarters', 'ties', 'rests', 'sixteenths', 'pairs', 'held', 'two', 'dyad',
+    ],
+    moves: 4, reach: 5, jump: 3, roots: [0, 1, 2, 3, 4, 5],
     twoChordBars: 0.15, seventh: 0.4, chromatic: 0, chords: 0.15,
   },
   {
@@ -61,7 +110,11 @@ export const GRADES: Grade[] = [
     experience: '3 to 4 years',
     summary: 'Each hand moves every two bars. Notes from outside the key appear.',
     newKeys: '',
-    span: 5, shift: {everyBars: 2, max: 3}, left: ['two', 'dyad', 'oompah'], roots: [0, 1, 2, 3, 4, 5],
+    techniques: [
+      'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'pairs', 'two', 'dyad', 'oompah',
+      'chromatic',
+    ],
+    moves: 2, reach: 5, jump: 3, roots: [0, 1, 2, 3, 4, 5],
     twoChordBars: 0.25, seventh: 0.5, chromatic: 0.2, chords: 0.2,
   },
   {
@@ -69,7 +122,11 @@ export const GRADES: Grade[] = [
     experience: '4 to 5 years',
     summary: 'Wider hand shapes and syncopation. Both hands can play two notes at once.',
     newKeys: 'E and A♭ major, F♯ and C minor',
-    span: 6, shift: {everyBars: 2, max: 4}, left: ['dyad', 'oompah', 'alberti'], roots: [0, 1, 2, 3, 4, 5],
+    techniques: [
+      'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'pairs', 'dyad', 'oompah',
+      'alberti', 'chromatic',
+    ],
+    moves: 2, reach: 6, jump: 4, roots: [0, 1, 2, 3, 4, 5],
     twoChordBars: 0.35, seventh: 0.6, chromatic: 0.25, chords: 0.3,
   },
   {
@@ -77,7 +134,11 @@ export const GRADES: Grade[] = [
     experience: '5 to 7 years',
     summary: 'The right hand moves almost every bar. Triplets and broken chords.',
     newKeys: 'C♯ and F minor',
-    span: 6, shift: {everyBars: 1, max: 4}, left: ['oompah', 'alberti', 'broken'], roots: [0, 1, 2, 3, 4, 5],
+    techniques: [
+      'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs',
+      'oompah', 'alberti', 'broken', 'chromatic',
+    ],
+    moves: 1, reach: 6, jump: 4, roots: [0, 1, 2, 3, 4, 5],
     twoChordBars: 0.4, seventh: 0.7, chromatic: 0.3, chords: 0.35,
   },
   {
@@ -85,7 +146,11 @@ export const GRADES: Grade[] = [
     experience: '7 to 8 years',
     summary: 'Octave hand shapes in both hands, with larger jumps.',
     newKeys: '',
-    span: 8, shift: {everyBars: 1, max: 5}, left: ['alberti', 'broken', 'octaves'], roots: [0, 1, 2, 3, 4, 5],
+    techniques: [
+      'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs',
+      'alberti', 'broken', 'octaves', 'chromatic',
+    ],
+    moves: 1, reach: 8, jump: 5, roots: [0, 1, 2, 3, 4, 5],
     twoChordBars: 0.5, seventh: 0.8, chromatic: 0.35, chords: 0.4,
   },
   {
@@ -93,7 +158,11 @@ export const GRADES: Grade[] = [
     experience: '8 years or more',
     summary: 'Three-note chords in either hand, dense rhythms and wide jumps.',
     newKeys: 'B and D♭ major',
-    span: 8, shift: {everyBars: 1, max: 7}, left: ['broken', 'octaves', 'triads'], roots: [0, 1, 2, 3, 4, 5],
+    techniques: [
+      'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs',
+      'threes', 'broken', 'octaves', 'triads', 'chromatic',
+    ],
+    moves: 1, reach: 8, jump: 7, roots: [0, 1, 2, 3, 4, 5],
     twoChordBars: 0.6, seventh: 0.9, chromatic: 0.4, chords: 0.5,
   },
 ];
