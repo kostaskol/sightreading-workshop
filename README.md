@@ -30,11 +30,13 @@ Under "Left hand", set "Plays" to change the whole left-hand part:
 - Patterns you tick: each section uses one of the ticked patterns.
 - Bach-style melody: the left hand repeats the opening tune, then moves while the right hand holds.
 - Full chords: whole chords with pauses between them, each close to the one before it.
-  The left hand covers an octave. Higher levels add offbeat rhythms, new shapes of the same chord and, with an octave reach, four-note chords.
+  The left hand covers an octave. Higher levels add offbeat rhythms and new shapes of the same chord.
+  From Grade 7, a hand that covers an octave also gets four-note chords.
 
 A new level keeps this choice and resets the rest.
 
-With many techniques ticked, a short piece may not have room for all of them. The level still sets how busy the music is.
+With many techniques ticked, a short piece may not have room for all of them.
+The level still sets how busy the music is.
 
 Edit `src/grades.ts` to change what a level contains.
 
