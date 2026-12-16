@@ -1,0 +1,164 @@
+:root {
+  --ink: #16211d;
+  --quiet: #56645e;
+  --desk: #dfe6e2;
+  --accent: #0d5c46;
+  color-scheme: light;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--desk);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+#settings {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px 16px;
+  padding: 12px max(16px, calc((100vw - 1100px) / 2));
+  background: #fff;
+  border-bottom: 1px solid #b9c5bf;
+}
+
+label,
+.field {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+.check,
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.check input,
+.choices input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+select,
+button {
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 16px;
+  border-radius: 6px;
+}
+
+select,
+.field button {
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #87958e;
+}
+
+.field button {
+  text-align: left;
+  cursor: pointer;
+}
+
+.field button::after {
+  content: '▾';
+  margin-left: 8px;
+}
+
+.choices {
+  columns: 2;
+  max-height: 70vh;
+  padding: 8px 16px;
+  overflow: auto;
+  border: 1px solid #87958e;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(22 33 29 / 25%);
+}
+
+.choices label {
+  break-inside: avoid;
+  white-space: nowrap;
+}
+
+@supports (position-area: bottom) {
+  .choices {
+    position-area: bottom span-right;
+    position-try-fallbacks: flip-inline;
+    margin: 4px 0 0;
+  }
+}
+
+button[type='submit'] {
+  margin-left: auto;
+  padding: 0 24px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  cursor: pointer;
+}
+
+button[type='submit']:hover {
+  background: #0a4a38;
+}
+
+:focus-visible {
+  outline: 3px solid #e0a100;
+  outline-offset: 2px;
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+#title {
+  margin: 0;
+  font-size: 20px;
+}
+
+#about {
+  margin: 0 0 12px;
+}
+
+#sheet {
+  padding: 16px;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgb(22 33 29 / 25%);
+}
+
+@media (max-width: 640px) {
+  #settings {
+    position: static;
+  }
+
+  button[type='submit'] {
+    width: 100%;
+  }
+
+  main {
+    padding: 8px;
+  }
+
+  #sheet {
+    padding: 8px 4px;
+  }
+}

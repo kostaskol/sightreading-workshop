@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Piano sight-reading</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='white' stroke='black' d='M1 1h14v14H1z'/><path d='M4 1h3v8H4zM9 1h3v8H9z'/></svg>" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <form id="settings">
+      <label>Level <select name="grade"></select></label>
+      <div class="field">
+        <span id="key-label">Key</span>
+        <button
+          type="button"
+          id="key-button"
+          popovertarget="key-list"
+          aria-labelledby="key-label key-button"
+        ></button>
+        <div popover class="choices" id="key-list" role="group" aria-labelledby="key-label"></div>
+      </div>
+      <div class="field">
+        <span id="meter-label">Time</span>
+        <button
+          type="button"
+          id="meter-button"
+          popovertarget="meter-list"
+          aria-labelledby="meter-label meter-button"
+        ></button>
+        <div popover class="choices" id="meter-list" role="group" aria-labelledby="meter-label"></div>
+      </div>
+      <label>Bars <select name="bars"></select></label>
+      <label class="check"><input type="checkbox" name="fingers" /> Finger numbers</label>
+      <button type="submit">New piece</button>
+    </form>
+    <main>
+      <h1 id="title" aria-live="polite"></h1>
+      <p id="about"></p>
+      <div id="sheet"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

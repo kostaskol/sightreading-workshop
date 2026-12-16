@@ -1,0 +1,17 @@
+{
+  "name": "sightreading",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "abcjs": "^6.7.3"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}

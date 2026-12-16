@@ -1,0 +1,101 @@
+import type {Event, Piece, Position} from './generate.ts';
+import {barLength, signature, sum, type Key, type Meter, type Note} from './theory.ts';
+
+const LETTERS = 'CDEFGAB';
+const ACCIDENTALS: Record<number, string> = {[-2]: '__', [-1]: '_', 0: '=', 1: '^', 2: '^^'};
+/** Lengths one note symbol can show, longest first. */
+const WRITABLE = [72, 48, 36, 24, 18, 12, 9, 6, 4, 3];
+
+export interface Layout {
+  barsPerLine: number;
+  fingers: boolean;
+}
+
+/** Writes a piece in ABC notation, one ABC unit per sixteenth. */
+export function toAbc({key, meter, bars}: Piece, name: string, meterName: string, layout: Layout): string {
+  const shown: Record<'right' | 'left', Position | null> = {right: null, left: null};
+  const writeBar = (events: Event[], hand: 'right' | 'left') => {
+    if (!events.some(e => e.notes.length)) return `z${barLength(meter) / 3}`;
+    const accidentals = new Map<number, number>();
+    const starts = new Set(meter.beats.map((_, i) => sum(meter.beats.slice(0, i))));
+    let tripletLeft = 0;
+    return events.map(event => {
+      let prefix = starts.has(event.t) ? ' ' : '';
+      if (event.triplet && tripletLeft-- === 0) {
+        prefix += '(3';
+        tripletLeft = 2;
+      }
+      if (layout.fingers && event.notes.length && !samePosition(shown[hand], event.position)) {
+        shown[hand] = event.position;
+        const span: Position = [event.notes[0].step, event.notes.at(-1)!.step];
+        const grip = span[1] - span[0] >= 4 ? span : event.position;
+        prefix += event.notes.map(n => `!${finger(n.step, grip, hand)}!`).join('');
+      }
+      return prefix + writeEvent(event, key, meter, accidentals);
+    }).join('');
+  };
+
+  const lines = [
+    'X:1', `M:${meterName}`, 'L:1/16', `K:${name}`,
+    '%%score {RH | LH}', '%%stretchlast 1', 'V:RH clef=treble', 'V:LH clef=bass',
+  ];
+  for (let i = 0; i < bars.length; i += layout.barsPerLine) {
+    const row = bars.slice(i, i + layout.barsPerLine);
+    const end = i + layout.barsPerLine >= bars.length ? '|]' : '|';
+    lines.push(`[V:RH]${row.map(b => writeBar(b.right, 'right')).join('|')}${end}`);
+    lines.push(`[V:LH]${row.map(b => writeBar(b.left, 'left')).join('|')}${end}`);
+  }
+  return lines.join('\n');
+}
+
+const samePosition = (a: Position | null, b: Position) => a?.[0] === b[0] && a[1] === b[1];
+
+/** Thumb is 1. Positions wider than five keys spread the fingers evenly. */
+export function finger(step: number, [low, high]: Position, hand: 'right' | 'left'): number {
+  const reach = Math.max(high - low, 4);
+  const fromLow = Math.round(((step - low) * 4) / reach);
+  return hand === 'right' ? 1 + fromLow : 5 - fromLow;
+}
+
+function writeEvent(event: Event, key: Key, meter: Meter, accidentals: Map<number, number>): string {
+  const notes = event.notes.map(n => writeNote(n, key, accidentals));
+  const plain = event.notes.map(n => writePitch(n.step));
+  const chord = (ns: string[]) => (ns.length > 1 ? `[${ns.join('')}]` : ns[0]);
+  const parts = event.triplet ? [event.dur * 1.5] : splitLength(event.t, event.dur, meter);
+  return parts.map((dur, i) => {
+    const length = dur % 3 ? `${dur}/3` : `${dur / 3}`;
+    if (!notes.length) return `z${length}`;
+    const isLast = i === parts.length - 1;
+    return chord(i ? plain : notes) + length + (!isLast || event.tie ? '-' : '');
+  }).join('');
+}
+
+/** Breaks a length no single note can show, at the middle of the bar when possible. */
+export function splitLength(t: number, dur: number, meter: Meter): number[] {
+  if (WRITABLE.includes(dur)) return [dur];
+  const middle = sum(meter.beats.slice(0, meter.split)) - t;
+  const cut = middle > 0 && middle < dur ? middle : WRITABLE.find(w => w < dur)!;
+  return [...splitLength(t, cut, meter), ...splitLength(t + cut, dur - cut, meter)];
+}
+
+function writePitch(step: number): string {
+  const octave = Math.floor(step / 7) - 4;
+  const letter = LETTERS[step % 7];
+  if (octave > 0) return letter.toLowerCase() + "'".repeat(octave - 1);
+  return letter + ','.repeat(-octave);
+}
+
+function writeNote(note: Note, key: Key, accidentals: Map<number, number>): string {
+  const usual = signature(key, note.step % 7);
+  const wanted = usual + note.alt;
+  const current = accidentals.get(note.step) ?? usual;
+  accidentals.set(note.step, wanted);
+  return (wanted === current ? '' : ACCIDENTALS[wanted]) + writePitch(note.step);
+}
+
+/** Bars that fit on one line before the notes get cramped. */
+export function comfortableBars(piece: Piece, isNarrow: boolean): number {
+  const events = piece.bars.map(b => Math.max(b.right.length, b.left.length));
+  const isDense = sum(events) / events.length > 7 || barLength(piece.meter) > 60;
+  return isNarrow ? (isDense ? 1 : 2) : isDense ? 2 : 4;
+}
