@@ -1,6 +1,6 @@
 import abcjs from 'abcjs';
-import {comfortableBars, toAbc} from './abc.ts';
-import {BAR_COUNTS, generate, type Settings} from './generate.ts';
+import {fitSheet, toAbc} from './abc.ts';
+import {BAR_COUNTS, generate, type Piece, type Settings} from './generate.ts';
 import {GRADES} from './grades.ts';
 import {KEYS, METERS} from './theory.ts';
 
@@ -8,17 +8,17 @@ const form = document.querySelector<HTMLFormElement>('#settings')!;
 const title = document.querySelector<HTMLElement>('#title')!;
 const about = document.querySelector<HTMLElement>('#about')!;
 const sheet = document.querySelector<HTMLElement>('#sheet')!;
-const narrow = matchMedia('(max-width: 640px)');
+const card = sheet.parentElement!;
 
 const fields = form.elements as unknown as Record<'grade' | 'bars', HTMLSelectElement> & {
   fingers: HTMLInputElement;
 };
 
 fields.grade.append(...GRADES.map((g, i) => new Option(`${g.name} (${g.experience})`, `${i}`)));
-fields.bars.append(...BAR_COUNTS.map(n => new Option(`${n}`, `${n}`)));
+fields.bars.append(...BAR_COUNTS.map(n => new Option(`${n} bars`, `${n}`)));
 
 /** A button that opens a list of checkboxes. At least one always stays ticked. */
-function picker(name: string, options: [value: string, text: string][]) {
+function picker(name: string, plural: string, options: [value: string, text: string][]) {
   const button = document.querySelector<HTMLElement>(`#${name}-button`)!;
   const list = document.querySelector<HTMLElement>(`#${name}-list`)!;
   const boxes = options.map(([value, text]) => {
@@ -36,13 +36,13 @@ function picker(name: string, options: [value: string, text: string][]) {
     set(values: string[]) {
       for (const box of boxes) box.checked = values.includes(box.value);
       const chosen = options.filter(([value]) => values.includes(value));
-      button.textContent = chosen.length === 1 ? chosen[0][1] : `Random from ${chosen.length}`;
+      button.textContent = chosen.length === 1 ? chosen[0][1] : `${chosen.length} random ${plural}`;
     },
   };
 }
 
-const keys = picker('key', Object.entries(KEYS).map(([id, k]) => [id, k.name]));
-const meters = picker('meter', Object.keys(METERS).map(m => [m, m]));
+const keys = picker('key', 'keys', Object.entries(KEYS).map(([id, k]) => [id, k.name]));
+const meters = picker('meter', 'times', Object.keys(METERS).map(m => [m, m]));
 
 const DEFAULTS = {grade: '2', bars: '8'};
 
@@ -95,6 +95,7 @@ const pick = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)];
 function newPiece() {
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   location.hash = address({key: pick(keys.get()), meter: pick(meters.get()), seed});
+  scrollTo(0, 0);
 }
 
 function fillForm(): Address {
@@ -111,16 +112,44 @@ function show() {
   const settings = fillForm();
   const grade = GRADES[settings.grade];
   title.textContent = `${KEYS[settings.key].name}, ${settings.meter}`;
-  about.textContent = `${grade.summary} New keys at this level: ${grade.newKeys}.`;
+  about.textContent = grade.newKeys
+    ? `${grade.summary} New keys at this level: ${grade.newKeys}.`
+    : grade.summary;
 
-  const piece = generate(settings);
-  const layout = {barsPerLine: comfortableBars(piece, narrow.matches), fingers: settings.fingers};
-  abcjs.renderAbc(sheet, toAbc(piece, settings.key, settings.meter, layout), {
-    responsive: 'resize',
-    staffwidth: narrow.matches ? 360 : 900,
-    paddingtop: 0,
-    paddingbottom: 0,
-  });
+  draw(generate(settings), settings);
+}
+
+let drawnAt = {width: 0, height: 0};
+
+function draw(piece: Piece, settings: Address) {
+  drawnAt = {width: innerWidth, height: innerHeight};
+  const below = parseFloat(getComputedStyle(card).paddingBottom)
+    + parseFloat(getComputedStyle(card.parentElement!).paddingBottom);
+  const room = innerHeight - (sheet.getBoundingClientRect().top + scrollY) - below;
+  const width = sheet.clientWidth;
+  const {barsPerLine, scale} = fitSheet(piece, width, room);
+  const abc = toAbc(piece, settings.key, settings.meter, {barsPerLine, fingers: settings.fingers});
+  const render = (size: number) => {
+    const side = 4;
+    const options = {
+      responsive: 'resize',
+      staffwidth: width / size - side * 2,
+      paddingtop: 3, paddingbottom: 0, paddingleft: side, paddingright: side,
+    } as const;
+    abcjs.renderAbc(sheet, abc, options);
+    return sheet.querySelector('svg')!.viewBox.baseVal.height * size;
+  };
+  const height = render(scale);
+  // High and low notes make some pieces taller than estimated.
+  if (height > room && height < room * 1.25) render((scale * room) / height);
+}
+
+/** Phone browsers change height as their toolbars hide. Redrawing then would move the music during play. */
+function redrawIfResized() {
+  const isSameSpace = innerWidth === drawnAt.width && Math.abs(innerHeight - drawnAt.height) < 120;
+  if (isSameSpace) return;
+  const settings = readAddress();
+  draw(generate(settings), settings);
 }
 
 form.addEventListener('submit', event => {
@@ -135,7 +164,7 @@ form.addEventListener('change', event => {
   else newPiece();
 });
 addEventListener('hashchange', show);
-narrow.addEventListener('change', show);
+addEventListener('resize', () => requestAnimationFrame(redrawIfResized));
 
 fillForm();
 if (location.hash) show();

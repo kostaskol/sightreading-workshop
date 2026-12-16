@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {finger, splitLength, toAbc} from '../src/abc.ts';
+import {finger, fitSheet, splitLength, toAbc} from '../src/abc.ts';
 import {BAR_COUNTS, generate, type Event, type Piece} from '../src/generate.ts';
 import {GRADES} from '../src/grades.ts';
 import {barLength, degreeOf, dominantOf, isTone, KEYS, METERS, semitone} from '../src/theory.ts';
@@ -133,4 +133,16 @@ test('notation: pitches, accidentals, ties, rests and fingers', () => {
   assert.equal(finger(21, [17, 21], 'left'), 1);
   assert.deepEqual(splitLength(0, 54, METERS['9/8']), [36, 18]);
   assert.deepEqual(splitLength(0, 60, METERS['5/4']), [36, 24]);
+});
+
+test('the sheet is as large as the screen allows and never too small to read', () => {
+  const settings = {grade: 3, key: 'G', meter: '3/4', seed: 26};
+  const short = generate({...settings, bars: 8});
+  const long = generate({...settings, bars: 32});
+
+  assert.equal(fitSheet(short, 10_000, 10_000).scale, 2);
+  assert.equal(fitSheet(short, 330, 600).barsPerLine, 1);
+  for (const [width, height] of [[330, 600], [750, 900], [1340, 700]]) {
+    assert.ok(fitSheet(long, width, height).scale >= 0.8, `${width}x${height}`);
+  }
 });

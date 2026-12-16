@@ -93,9 +93,28 @@ function writeNote(note: Note, key: Key, accidentals: Map<number, number>): stri
   return (wanted === current ? '' : ACCIDENTALS[wanted]) + writePitch(note.step);
 }
 
-/** Bars that fit on one line before the notes get cramped. */
-export function comfortableBars(piece: Piece, isNarrow: boolean): number {
-  const events = piece.bars.map(b => Math.max(b.right.length, b.left.length));
-  const isDense = sum(events) / events.length > 7 || barLength(piece.meter) > 60;
-  return isNarrow ? (isDense ? 1 : 2) : isDense ? 2 : 4;
+/** Below this scale the staff is too small to read from the keyboard. */
+const READABLE = 0.8;
+const LARGEST = 2;
+const LINE_HEIGHT = 175;
+
+/**
+ * Picks how many bars go on a line and how large to draw them, for a space in pixels.
+ * The whole piece fits when it stays readable. Otherwise it fills the width and runs on below.
+ */
+export function fitSheet(piece: Piece, width: number, height: number): {barsPerLine: number; scale: number} {
+  const barWidths = piece.bars.map(b => Math.max(150, 40 + Math.max(b.right.length, b.left.length) * 26));
+  const options = [4, 2, 1].map(barsPerLine => {
+    const lineCount = Math.ceil(barWidths.length / barsPerLine);
+    const lines = Array.from({length: lineCount}, (_, i) => {
+      return sum(barWidths.slice(i * barsPerLine, (i + 1) * barsPerLine));
+    });
+    const acrossScale = width / (110 + Math.max(...lines));
+    const downScale = height / (lineCount * LINE_HEIGHT);
+    return {barsPerLine, acrossScale, scale: Math.min(acrossScale, downScale, LARGEST)};
+  });
+  const largest = options.reduce((best, o) => (o.scale > best.scale ? o : best));
+  if (largest.scale >= READABLE) return largest;
+  const {barsPerLine, acrossScale} = options.find(o => o.acrossScale >= READABLE) ?? options.at(-1)!;
+  return {barsPerLine, scale: Math.min(acrossScale, 1)};
 }

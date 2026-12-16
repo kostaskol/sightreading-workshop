@@ -4,7 +4,7 @@ export interface Grade {
   name: string;
   experience: string;
   summary: string;
-  /** Keys ABRSM adds at this level. */
+  /** Keys ABRSM adds at this level. Empty when there are none. */
   newKeys: string;
   /** Keys under the right hand at one time. 5 is one finger per key. */
   span: number;
@@ -60,7 +60,7 @@ export const GRADES: Grade[] = [
     name: 'Grade 4',
     experience: '3 to 4 years',
     summary: 'Each hand moves every two bars. Notes from outside the key appear.',
-    newKeys: 'none',
+    newKeys: '',
     span: 5, shift: {everyBars: 2, max: 3}, left: ['two', 'dyad', 'oompah'], roots: [0, 1, 2, 3, 4, 5],
     twoChordBars: 0.25, seventh: 0.5, chromatic: 0.2, chords: 0.2,
   },
@@ -84,7 +84,7 @@ export const GRADES: Grade[] = [
     name: 'Grade 7',
     experience: '7 to 8 years',
     summary: 'Octave hand shapes in both hands, with larger jumps.',
-    newKeys: 'none',
+    newKeys: '',
     span: 8, shift: {everyBars: 1, max: 5}, left: ['alberti', 'broken', 'octaves'], roots: [0, 1, 2, 3, 4, 5],
     twoChordBars: 0.5, seventh: 0.8, chromatic: 0.35, chords: 0.4,
   },
