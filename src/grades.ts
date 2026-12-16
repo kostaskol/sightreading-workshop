@@ -21,7 +21,7 @@ export const RHYTHMS = {
 };
 
 export const CHORDS = {
-  pairs: 'Two-note chords',
+  pairs: 'Right-hand two-note chords',
   threes: 'Three-note chords',
 };
 
@@ -31,10 +31,13 @@ export const NOTES = {
 
 /** What the left hand does through the whole piece. */
 export const TEXTURES = {
-  patterns: 'Patterns you tick',
-  line: 'Bach-style melody',
-  chords: 'Full chords',
+  patterns: {name: 'Patterns', note: 'Shapes that suit the level. Change them in step 3.'},
+  line: {name: 'Bach-style melody', note: 'A tune of its own that echoes the right hand.'},
+  chords: {name: 'Full chords', note: 'Whole chords with rests between them.'},
 };
+
+/** Techniques that players look for most. */
+export const COMMON: Technique[] = ['dottedQuarters', 'sixteenths', 'syncopation', 'pairs'];
 
 export const TECHNIQUES = {...RHYTHMS, ...CHORDS, ...ACCOMPANIMENTS, ...NOTES};
 

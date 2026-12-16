@@ -32,6 +32,8 @@ Every piece is planned from hand positions first and written to the published si
 - Settings: level (Initial to Grade 8), one or more keys, one or more time signatures, 8 to 32 bars, finger numbers
   on or off. With several keys or times ticked, each new piece picks one of each at random.
 - Each level shows an estimate of years of experience and a plain summary. The estimates are ours, not from ABRSM.
+- The app opens on a three-step setup that shows the last choices. One press on Start now skips it. Nothing else is
+  stored.
 - The address holds the settings and the piece, so Back, reload and shared links work.
 - Client-side only, served as static files from Docker. The notation is drawn by abcjs.
 - No sound playback, accounts or saved history.

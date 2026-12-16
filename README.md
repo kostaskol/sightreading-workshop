@@ -23,11 +23,15 @@ npm test
 Levels follow the sight-reading parameters in the ABRSM Piano Practical Grades syllabus, 2025-2026.
 The years of experience are estimates. ABRSM does not publish them.
 
-Open "Techniques" to choose what to practice. A level is a starting point. You can tick any rhythm, chord or
-left-hand pattern, and set how often the hands move. A piece uses only the techniques you tick.
-Under "Left hand", set "Plays" to change the whole left-hand part:
+The app opens on "Practice setup", which has three steps: key and time, level and left hand, then techniques.
+Press Next to continue, or "Start now" to skip the rest. The next visit starts from your last choices.
+Press "Practice setup" above the music to change them.
 
-- Patterns you tick: each section uses one of the ticked patterns.
+Open "More options" for every technique. A level is a starting point. You can tick any rhythm, chord or
+left-hand pattern, and set how often the hands move. A piece uses only the techniques you tick.
+"Left hand" changes the whole left-hand part:
+
+- Patterns: each section uses one of the ticked patterns.
 - Bach-style melody: the left hand repeats the opening tune, then moves while the right hand holds.
 - Full chords: whole chords with pauses between them, each close to the one before it.
   The left hand covers an octave. Higher levels add offbeat rhythms and new shapes of the same chord.

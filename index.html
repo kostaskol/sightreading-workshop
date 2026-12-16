@@ -12,48 +12,65 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header>
-      <form id="settings">
-        <strong class="name">Piano sight-reading</strong>
-        <select name="grade" aria-label="Level"></select>
-        <span hidden id="key-label">Key</span>
-        <button
-          type="button"
-          class="picker"
-          id="key-button"
-          popovertarget="key-list"
-          aria-labelledby="key-label key-button"
-        ></button>
-        <div popover class="choices" id="key-list" role="group" aria-label="Keys to practice"><p>Tick one or more</p></div>
-        <span hidden id="meter-label">Time signature</span>
-        <button
-          type="button"
-          class="picker"
-          id="meter-button"
-          popovertarget="meter-list"
-          aria-labelledby="meter-label meter-button"
-        ></button>
-        <div popover class="choices" id="meter-list" role="group" aria-label="Time signatures to practice"><p>Tick one or more</p></div>
-        <select name="bars" aria-label="Length"></select>
-        <label class="switch"><input type="checkbox" role="switch" name="fingers" />Finger numbers</label>
-        <div popover id="techniques" role="group" aria-label="Techniques">
-          <div class="actions">
-            <p>Choose what to practice. The level sets how busy the music is.</p>
-            <button type="button" id="clear">Clear all</button>
-            <button type="button" id="reset"></button>
+    <noscript>This page writes music in your browser. Turn on JavaScript to use it.</noscript>
+    <form id="setup" hidden>
+      <main>
+        <div class="heading">
+          <h1>Practice setup</h1>
+          <button type="button" class="plain" id="cancel">Back to the music</button>
+        </div>
+        <ol id="steps">
+          <li><button type="button" class="plain">1. Key and time</button></li>
+          <li><button type="button" class="plain">2. Level</button></li>
+          <li><button type="button" class="plain">3. Techniques</button></li>
+        </ol>
+        <div class="card">
+          <div class="step" role="group" aria-label="Step 1 of 3: Key and time" tabindex="-1">
+            <section role="group" aria-labelledby="keys-title" aria-describedby="keys-help">
+              <div>
+                <h2 id="keys-title">Key</h2>
+                <p id="keys-help">Tick one or more. Each new piece picks one.</p>
+              </div>
+              <div id="keys">
+                <h3>Major</h3>
+                <div class="chips"></div>
+                <h3>Minor</h3>
+                <div class="chips"></div>
+              </div>
+            </section>
+            <section role="group" aria-labelledby="meters-title" aria-describedby="meters-help">
+              <div>
+                <h2 id="meters-title">Time signature</h2>
+                <p id="meters-help">Tick one or more.</p>
+              </div>
+              <div class="chips" id="meters"></div>
+            </section>
           </div>
-          <div class="groups">
-            <fieldset id="rhythm"><legend>Rhythm</legend></fieldset>
-            <fieldset id="left">
-              <legend>Left hand</legend>
-              <label class="field">Plays <select name="texture"></select></label>
-              <p>Each section uses one. Tick none and the hands take turns.</p>
-            </fieldset>
-            <div>
-              <fieldset id="right"><legend>Right hand</legend></fieldset>
-              <fieldset id="both">
-                <legend>Both hands</legend>
-                <label class="field">Hands move
+          <div class="step" role="group" aria-label="Step 2 of 3: Level" tabindex="-1">
+            <section>
+              <h2>Level</h2>
+              <div>
+                <div class="line">
+                  <select name="grade" aria-label="Level"></select>
+                  <select name="bars" aria-label="Length"></select>
+                </div>
+                <p id="summary" aria-live="polite"></p>
+              </div>
+            </section>
+            <section role="radiogroup" aria-labelledby="textures-title">
+              <h2 id="textures-title">Left hand</h2>
+              <div class="chips" id="textures"></div>
+            </section>
+          </div>
+          <div class="step" role="group" aria-label="Step 3 of 3: Techniques" tabindex="-1">
+            <section role="group" aria-labelledby="common-title" aria-describedby="common-help">
+              <div>
+                <h2 id="common-title">Techniques</h2>
+                <p id="common-help">Each level ticks its own set. Change any you like.</p>
+              </div>
+              <div>
+                <div class="chips wide" id="common"></div>
+                <label class="moves">Hands move
                   <select name="moves">
                     <option value="0">Never</option>
                     <option value="4">Every 4 bars</option>
@@ -61,29 +78,82 @@
                     <option value="1">Every bar</option>
                   </select>
                 </label>
-                <label class="field">Hand covers
-                  <select name="reach">
-                    <option value="5">5 keys</option>
-                    <option value="6">6 keys</option>
-                    <option value="8">An octave</option>
-                  </select>
-                </label>
-              </fieldset>
-            </div>
+                <details>
+                  <summary class="picker">More options</summary>
+                  <p>The grade shows the first level that uses each one.</p>
+                  <div class="groups">
+                    <fieldset id="rhythm"><legend>Rhythm</legend></fieldset>
+                    <fieldset id="left">
+                      <legend>Left-hand patterns</legend>
+                      <p>Each section uses one. Tick none and the hands take turns.</p>
+                    </fieldset>
+                    <div>
+                      <fieldset id="right"><legend>Right hand</legend></fieldset>
+                      <fieldset id="both">
+                        <legend>Both hands</legend>
+                        <label class="field">Hand covers
+                          <select name="reach">
+                            <option value="5">5 keys</option>
+                            <option value="6">6 keys</option>
+                            <option value="8">An octave</option>
+                          </select>
+                        </label>
+                      </fieldset>
+                    </div>
+                  </div>
+                  <div class="line">
+                    <button type="button" class="plain" id="reset"></button>
+                    <button type="button" class="plain" id="clear">Clear techniques</button>
+                  </div>
+                </details>
+              </div>
+            </section>
           </div>
         </div>
-        <div class="next"><button type="submit">New piece</button></div>
-      </form>
-    </header>
-    <main>
-      <div class="heading">
-        <h1 id="title" aria-live="polite"></h1>
-        <button type="button" class="picker" id="techniques-button" popovertarget="techniques">Techniques</button>
-        <p id="about"></p>
+      </main>
+      <div class="start">
+        <button type="button" class="plain" id="previous">Back</button>
+        <button type="button" class="plain" id="start-now">Start now</button>
+        <button type="submit" id="forward"></button>
       </div>
-      <div class="card"><div id="sheet"></div></div>
-      <noscript>This page writes music in your browser. Turn on JavaScript to use it.</noscript>
-    </main>
+    </form>
+    <div id="practice" hidden>
+      <header>
+        <form id="settings">
+          <strong class="name">Piano sight-reading</strong>
+          <select name="grade" aria-label="Level"></select>
+          <span hidden id="key-label">Key</span>
+          <button
+            type="button"
+            class="picker"
+            id="key-button"
+            popovertarget="key-list"
+            aria-labelledby="key-label key-button"
+          ></button>
+          <div popover class="choices" id="key-list" role="group" aria-label="Keys to practice"><p>Tick one or more</p></div>
+          <span hidden id="meter-label">Time signature</span>
+          <button
+            type="button"
+            class="picker"
+            id="meter-button"
+            popovertarget="meter-list"
+            aria-labelledby="meter-label meter-button"
+          ></button>
+          <div popover class="choices" id="meter-list" role="group" aria-label="Time signatures to practice"><p>Tick one or more</p></div>
+          <select name="bars" aria-label="Length"></select>
+          <label class="switch"><input type="checkbox" role="switch" name="fingers" />Finger numbers</label>
+          <div class="next"><button type="submit" id="next">New piece</button></div>
+        </form>
+      </header>
+      <main>
+        <div class="heading">
+          <h1 id="title" aria-live="polite"></h1>
+          <button type="button" class="plain" id="open-setup">Practice setup</button>
+          <p id="about"></p>
+        </div>
+        <div class="card"><div id="sheet"></div></div>
+      </main>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

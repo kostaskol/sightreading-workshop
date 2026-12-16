@@ -22,7 +22,9 @@ related_targets: ["src/main.ts","src/style.css"]
 - **STORY:** The player sees the key and time, reads the music, and presses New piece. The level says in years what it
   means.
 - **FIRST VIEWPORT:** Header row with name, level, key, time, bars, finger numbers and New piece on the right. Below it
-  the key and time as the heading with the level summary and the Techniques button, then the sheet across the full width. On narrow screens New
+  the key and time as the heading with the level summary and the Practice setup button, then the sheet across the full width. On narrow screens New
   piece sits in a bar fixed to the bottom.
+- **SETUP SCREEN:** The first visit opens here. Three steps, as the owner asked: key and time, level and left hand, then
+  techniques with More options. The step names are buttons. Next or Start, Back and Start now stay at the bottom.
 - **FORM:** The category standard, chosen by the owner over the dealt directions. seed:9d0087832fecb8da
 - **FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"
