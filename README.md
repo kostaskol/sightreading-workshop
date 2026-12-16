@@ -25,7 +25,13 @@ The years of experience are estimates. ABRSM does not publish them.
 
 Open "Techniques" to choose what to practice. A level is a starting point. You can tick any rhythm, chord or
 left-hand pattern, and set how often the hands move. A piece uses only the techniques you tick.
-With many ticked, a short piece may not have room for all of them. The level still sets how busy the music is.
+Under "Left hand", set "Plays" to change the whole left-hand part:
+
+- Patterns you tick: each section uses one of the ticked patterns.
+- Bach-style melody: the left hand repeats the opening tune, then moves while the right hand holds.
+- Full chords: three-note chords, each close to the one before it. The left hand covers an octave.
+
+With many techniques ticked, a short piece may not have room for all of them. The level still sets how busy the music is.
 
 Edit `src/grades.ts` to change what a level contains.
 
@@ -33,7 +39,7 @@ Edit `src/grades.ts` to change what a level contains.
 
 1. Four-bar phrases follow a form such as AABA. A repeated phrase reuses its first two bars.
 2. Each phrase gets chords that lead to a half cadence or a full cadence.
-3. The left hand plays the chords in one of the chosen patterns.
+3. The left hand plays the chords in one of the chosen patterns, plays full chords, or gets its own melody.
 4. Each hand gets a position on the keyboard and moves as often as you choose.
 5. The right hand gets a melody inside its position. Strong beats use chord notes. Other notes move by step.
 6. If a chosen technique is missing, the app writes the piece again, up to 40 times.

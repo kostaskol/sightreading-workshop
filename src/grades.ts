@@ -29,11 +29,19 @@ export const NOTES = {
   chromatic: 'Notes outside the key',
 };
 
+/** What the left hand does through the whole piece. */
+export const TEXTURES = {
+  patterns: 'Patterns you tick',
+  line: 'Bach-style melody',
+  chords: 'Full chords',
+};
+
 export const TECHNIQUES = {...RHYTHMS, ...CHORDS, ...ACCOMPANIMENTS, ...NOTES};
 
 export type Accompaniment = keyof typeof ACCOMPANIMENTS;
 export type Rhythm = keyof typeof RHYTHMS;
 export type Technique = keyof typeof TECHNIQUES;
+export type Texture = keyof typeof TEXTURES;
 
 /** What the player can change on top of a level. */
 export interface Focus {
@@ -43,9 +51,10 @@ export interface Focus {
   moves: number;
   /** Keys under one hand at one time. 5 is one finger per key. */
   reach: number;
+  texture: Texture;
 }
 
-export interface Grade extends Focus {
+export interface Grade extends Omit<Focus, 'texture'> {
   name: string;
   experience: string;
   summary: string;

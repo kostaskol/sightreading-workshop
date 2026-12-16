@@ -2,7 +2,8 @@ import abcjs from 'abcjs';
 import {fitSheet, toAbc} from './abc.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
-  ACCOMPANIMENTS, CHORDS, GRADES, NOTES, RHYTHMS, TECHNIQUES, type Focus, type Technique,
+  ACCOMPANIMENTS, CHORDS, GRADES, NOTES, RHYTHMS, TECHNIQUES, TEXTURES,
+  type Focus, type Technique, type Texture,
 } from './grades.ts';
 import {KEYS, METERS} from './theory.ts';
 
@@ -12,9 +13,8 @@ const about = document.querySelector<HTMLElement>('#about')!;
 const sheet = document.querySelector<HTMLElement>('#sheet')!;
 const card = sheet.parentElement!;
 
-const fields = form.elements as unknown as Record<'grade' | 'bars' | 'moves' | 'reach', HTMLSelectElement> & {
-  fingers: HTMLInputElement;
-};
+type SelectName = 'grade' | 'bars' | 'moves' | 'reach' | 'texture';
+const fields = form.elements as unknown as Record<SelectName, HTMLSelectElement> & {fingers: HTMLInputElement};
 
 fields.grade.append(...GRADES.map((g, i) => new Option(`${g.name} (${g.experience})`, `${i}`)));
 fields.bars.append(...BAR_COUNTS.map(n => new Option(`${n} bars`, `${n}`)));
@@ -46,6 +46,8 @@ function picker(name: string, plural: string, options: [value: string, text: str
 const keys = picker('key', 'keys', Object.entries(KEYS).map(([id, k]) => [id, k.name]));
 const meters = picker('meter', 'times', Object.keys(METERS).map(m => [m, m]));
 
+fields.texture.append(...Object.entries(TEXTURES).map(([value, text]) => new Option(text, value)));
+
 function techniqueBoxes(group: string, names: Partial<Record<Technique, string>>) {
   return Object.entries(names).map(([value, text]) => {
     const box = Object.assign(document.createElement('input'), {type: 'checkbox', value});
@@ -71,18 +73,22 @@ const getFocus = (): Focus => ({
   techniques: boxes.filter(b => b.checked).map(b => b.value as Technique),
   moves: Number(fields.moves.value),
   reach: Number(fields.reach.value),
+  texture: fields.texture.value as Texture,
 });
 
-function setFocus({techniques, moves, reach}: Focus) {
+const levelFocus = (grade: number): Focus => ({...GRADES[grade], texture: 'patterns'});
+
+function setFocus({techniques, moves, reach, texture}: Focus) {
   for (const box of boxes) box.checked = techniques.includes(box.value as Technique);
   fields.moves.value = `${moves}`;
   fields.reach.value = `${reach}`;
+  fields.texture.value = texture;
 }
 
-function isLevelDefault({techniques, moves, reach}: Focus, grade: number): boolean {
+function isLevelDefault({techniques, moves, reach, texture}: Focus, grade: number): boolean {
   const level = GRADES[grade];
-  return moves === level.moves && reach === level.reach && techniques.length === level.techniques.length
-    && techniques.every(t => level.techniques.includes(t));
+  return texture === 'patterns' && moves === level.moves && reach === level.reach
+    && techniques.length === level.techniques.length && techniques.every(t => level.techniques.includes(t));
 }
 
 const DEFAULTS = {grade: '2', bars: '8'};
@@ -117,6 +123,7 @@ function readAddress(): Address {
     techniques: chosen ?? level.techniques,
     moves: readNumber('moves'),
     reach: readNumber('reach'),
+    texture: Object.keys(TEXTURES).find(t => t === params.get('texture')) as Texture ?? 'patterns',
     key: key.current,
     keys: key.pool,
     meter: meter.current,
@@ -137,6 +144,7 @@ function address({key, meter, seed}: Pick<Settings, 'key' | 'meter' | 'seed'>): 
       techniques: focus.techniques.join(),
       moves: `${focus.moves}`,
       reach: `${focus.reach}`,
+      texture: focus.texture,
     }),
     key,
     keys: keys.get().join(),
@@ -182,11 +190,13 @@ function describe(settings: Address): string {
   }
   const names = settings.techniques.filter(t => !(t in ACCOMPANIMENTS)).map(t => TECHNIQUES[t].toLowerCase());
   const list = new Intl.ListFormat('en').format(names);
-  const content = names.length > 4 ? `${names.length} techniques` : list || 'plain rhythms, one note at a time';
-  const takesTurns = settings.techniques.length === names.length;
+  const content = names.length > 4 ? `${names.length} techniques` : list || 'plain rhythms';
+  const takesTurns = settings.texture === 'patterns' && settings.techniques.length === names.length;
   return [
     `Your mix on ${name}: ${content}.`,
     takesTurns && 'Hands take turns.',
+    settings.texture === 'line' && 'The left hand plays its own melody.',
+    settings.texture === 'chords' && 'The left hand plays full chords.',
     MOVES[settings.moves],
   ].filter(Boolean).join(' ');
 }
@@ -238,15 +248,15 @@ form.addEventListener('submit', event => {
   newPiece();
 });
 clear.addEventListener('click', () => {
-  setFocus({techniques: [], moves: 0, reach: 5});
+  setFocus({techniques: [], moves: 0, reach: 5, texture: 'patterns'});
   newPiece();
 });
 reset.addEventListener('click', () => {
-  setFocus(GRADES[Number(fields.grade.value)]);
+  setFocus(levelFocus(Number(fields.grade.value)));
   newPiece();
 });
 form.addEventListener('change', event => {
-  if (event.target === fields.grade) setFocus(GRADES[Number(fields.grade.value)]);
+  if (event.target === fields.grade) setFocus(levelFocus(Number(fields.grade.value)));
   const current = readAddress();
   const isPool = (event.target as HTMLElement).closest('.choices');
   const stillFits = keys.get().includes(current.key) && meters.get().includes(current.meter);

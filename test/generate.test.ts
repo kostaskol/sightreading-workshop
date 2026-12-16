@@ -79,14 +79,16 @@ test('any mix of techniques gives a playable piece', () => {
       techniques: (Object.keys(TECHNIQUES) as Technique[]).filter(() => random.chance(0.3)),
       moves: random.pick([0, 1, 2, 4]),
       reach: random.pick([5, 6, 8]),
+      texture: random.pick(['patterns', 'line', 'chords'] as const),
     };
     const label = JSON.stringify(settings);
     const piece = generate(settings);
     checkPiece(piece, label);
-    if (!settings.techniques.some(t => t in ACCOMPANIMENTS)) assert.ok(takesTurns(piece), `hands overlap ${label}`);
+    const hasPattern = settings.texture !== 'patterns' || settings.techniques.some(t => t in ACCOMPANIMENTS);
+    if (!hasPattern) assert.ok(takesTurns(piece), `hands overlap ${label}`);
     if (settings.moves === 0) {
       assert.ok(range(piece, 'right') <= settings.reach, `right hand moved ${label}`);
-      const leftReach = settings.techniques.includes('octaves') ? 8 : settings.reach;
+      const leftReach = settings.techniques.includes('octaves') || settings.texture === 'chords' ? 8 : settings.reach;
       assert.ok(range(piece, 'left') <= leftReach, `left hand moved ${label}`);
     }
   }
@@ -148,6 +150,74 @@ test('each left-hand pattern sounds like itself in any hand position', () => {
       assert.ok(hits >= 28, `${style} moves ${moves} reach ${reach}: ${hits}/30`);
     }
   }
+});
+
+function* textured(texture: 'line' | 'chords'): Generator<Piece> {
+  let seed = 0;
+  for (const grade of GRADES.keys()) {
+    for (const key of Object.keys(KEYS)) {
+      for (const meter of ['3/4', '4/4', '6/8']) yield generate({grade, key, meter, bars: 8, seed: seed++, texture});
+    }
+  }
+}
+
+test('a Bach-style left hand is a melody that answers and agrees with the right', () => {
+  const counts = {meetings: 0, clashes: 0, perfects: 0, outside: 0, unresolved: 0, answers: 0, echoes: 0};
+  for (const piece of textured('line')) {
+    const {key, bars} = piece;
+    const leaps = (events: Event[]) => events.slice(1).map((e, i) => e.notes[0].step - events[i].notes[0].step);
+    for (const [i, {left, right, chords}] of bars.entries()) {
+      assert.ok(left.every(e => e.notes.length <= 1));
+      const times = [...new Set([...left, ...right].map(e => e.t))].sort((a, b) => a - b);
+      let before: number[] = [];
+      for (const t of times) {
+        const [low] = sounding(left, t);
+        const high = sounding(right, t).at(-1);
+        if (!low || !high) continue;
+        counts.meetings++;
+        const gap = (semitone(key, high) - semitone(key, low)) % 12;
+        if (gap === 1 || gap === 11) counts.clashes++;
+        const [oldLow, oldHigh, oldGap] = before;
+        const isPerfect = gap === oldGap && (gap === 0 || gap === 7);
+        if (isPerfect && oldLow !== low.step && oldHigh !== high.step) counts.perfects++;
+        before = [low.step, high.step, gap];
+      }
+      const line = left.filter(e => e.notes.length);
+      line.slice(0, -1).forEach((e, n) => {
+        const chord = e.t < piece.meter.beats.slice(0, piece.meter.split).reduce((a, b) => a + b, 0)
+          ? chords[0] : chords.at(-1)!;
+        if (isTone(key, chord, e.notes[0].step)) return;
+        counts.outside++;
+        if (Math.abs(line[n + 1].notes[0].step - e.notes[0].step) !== 1) counts.unresolved++;
+      });
+      if (i !== 1) continue;
+      const tune = bars[0].right.filter(e => e.notes.length);
+      assert.deepEqual(line.map(e => e.t), tune.map(e => e.t), 'the answer keeps the rhythm of the opening');
+      const echo = leaps(line);
+      const call = leaps(tune.map(e => ({...e, notes: [e.notes.at(-1)!]})));
+      counts.answers += call.length;
+      counts.echoes += call.filter((leap, n) => Math.sign(leap) === Math.sign(echo[n])).length;
+    }
+  }
+  assert.ok(counts.clashes / counts.meetings < 0.01);
+  assert.ok(counts.perfects / counts.meetings < 0.01);
+  assert.ok(counts.unresolved / counts.outside < 0.01);
+  assert.ok(counts.echoes / counts.answers > 0.6);
+});
+
+test('a full-chord left hand plays three different notes and moves them smoothly', () => {
+  let travel = 0;
+  let changes = 0;
+  for (const {key, bars} of textured('chords')) {
+    const shapes = bars.flatMap(b => b.left.map(e => e.notes.map(n => n.step)));
+    for (const [i, shape] of shapes.entries()) {
+      assert.equal(new Set(shape.map(s => degreeOf(key, s))).size, 3);
+      if (!i || shape.join() === shapes[i - 1].join()) continue;
+      travel += shape.reduce((total, s, n) => total + Math.abs(s - shapes[i - 1][n]), 0) / 3;
+      changes++;
+    }
+  }
+  assert.ok(travel / changes < 2);
 });
 
 test('rhythms that do not fit the time signature are reported', () => {

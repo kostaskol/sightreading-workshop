@@ -269,6 +269,11 @@ fieldset p {
   outline-offset: 1px;
 }
 
+/* Patterns only matter when the left hand plays them. */
+#left:not(:has([value='patterns']:checked)) :is(p, label:not(.field)) {
+  display: none;
+}
+
 @supports (position-area: bottom) {
   .choices,
   #techniques {
