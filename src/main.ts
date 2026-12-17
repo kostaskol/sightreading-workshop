@@ -2,8 +2,8 @@ import abcjs from 'abcjs';
 import {fitSheet, toAbc} from './abc.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
-  ACCOMPANIMENTS, CHORDS, COMMON, GRADES, NOTES, RHYTHMS, TECHNIQUES, TEXTURES,
-  type Focus, type Technique, type Texture,
+  ACCOMPANIMENTS, CHORDS, COMMON, GRADES, INSTRUMENTS, LEVELS, nameOf, NOTES, playable, RHYTHMS, TECHNIQUES, TEXTURES,
+  THUMB, type Focus, type Grade, type Instrument, type Technique, type Texture,
 } from './grades.ts';
 import {KEYS, METERS} from './theory.ts';
 
@@ -19,8 +19,9 @@ const card = sheet.parentElement!;
 const reset = find('#reset');
 const cancel = find('#cancel');
 
-type SelectName = 'grade' | 'bars' | 'moves' | 'reach';
-const fields = setup.elements as unknown as Record<SelectName, HTMLSelectElement> & {texture: RadioNodeList};
+type SelectName = 'grade' | 'bars' | 'moves' | 'reach' | 'neck';
+type RadioName = 'texture' | 'instrument';
+const fields = setup.elements as unknown as Record<SelectName, HTMLSelectElement> & Record<RadioName, RadioNodeList>;
 const quick = toolbar.elements as unknown as Record<'grade' | 'bars', HTMLSelectElement> & {fingers: HTMLInputElement};
 
 for (const {grade, bars} of [fields, quick]) {
@@ -82,6 +83,12 @@ for (const box of document.querySelectorAll<HTMLInputElement>('#keys input')) {
 }
 const meters = pool(find('#meters'), meterOptions);
 
+find('#instruments').append(...Object.entries(INSTRUMENTS).map(([value, name]) => {
+  const {box, label} = choice('radio', value, name);
+  box.name = 'instrument';
+  return label;
+}));
+
 find('#textures').append(...Object.entries(TEXTURES).map(([value, {name, note}]) => {
   const text = document.createElement('span');
   const small = document.createElement('small');
@@ -93,50 +100,70 @@ find('#textures').append(...Object.entries(TEXTURES).map(([value, {name, note}])
 }));
 
 function techniqueBoxes(group: string, names: Partial<Record<Technique, string>>) {
-  return Object.entries(names).map(([value, text]) => {
+  return Object.keys(names).map(value => {
+    const name = document.createElement('span');
     const level = document.createElement('small');
-    level.textContent = GRADES.find(g => g.techniques.includes(value as Technique))!.name;
     const isCommon = COMMON.includes(value as Technique);
-    const {box, label} = isCommon ? choice('checkbox', value, text) : choice('checkbox', value, text, level);
+    const {box, label} = choice('checkbox', value, name, ...(isCommon ? [] : [level]));
     find(isCommon ? '#common' : `#${group}`).append(label);
-    return box;
+    return {box, label, name, level, technique: value as Technique};
   });
 }
 
-const boxes = [
+const techniqueRows = [
   ...techniqueBoxes('rhythm', RHYTHMS),
   ...techniqueBoxes('right', CHORDS),
+  ...techniqueBoxes('right', THUMB),
   ...techniqueBoxes('left', ACCOMPANIMENTS),
   ...techniqueBoxes('both', NOTES),
 ];
-const getFocus = (): Focus => ({
-  techniques: boxes.filter(b => b.checked).map(b => b.value as Technique),
-  moves: Number(fields.moves.value),
-  reach: Number(fields.reach.value),
-  texture: fields.texture.value as Texture,
-});
+const getInstrument = () => fields.instrument.value as Instrument;
+
+function setInstrument(instrument: Instrument) {
+  fields.instrument.value = instrument;
+  setup.dataset.instrument = instrument;
+  for (const {label, name, level, technique} of techniqueRows) {
+    label.hidden = !playable([technique], instrument).length;
+    name.textContent = nameOf(technique, instrument);
+    level.textContent = LEVELS[instrument].find(g => g.techniques.includes(technique))?.name ?? '';
+  }
+}
+
+function getFocus(): Focus {
+  const isGuitar = getInstrument() === 'guitar';
+  const ticked = techniqueRows.filter(r => r.box.checked).map(r => r.technique);
+  return {
+    techniques: playable(ticked, getInstrument()),
+    moves: Number(fields.moves.value),
+    reach: isGuitar ? getLevel().reach : Number(fields.reach.value),
+    texture: isGuitar ? 'patterns' : fields.texture.value as Texture,
+    neck: isGuitar ? Number(fields.neck.value) : undefined,
+  };
+}
 
 const getGrade = () => Number(fields.grade.value);
+const getLevel = () => LEVELS[getInstrument()][getGrade()];
 
-function setFocus({techniques, moves, reach, texture}: Focus) {
-  for (const box of boxes) box.checked = techniques.includes(box.value as Technique);
+function setFocus({techniques, moves, reach, texture, neck}: Focus) {
+  for (const {box, technique} of techniqueRows) box.checked = techniques.includes(technique);
   fields.moves.value = `${moves}`;
   fields.reach.value = `${reach}`;
-  fields.texture.value = texture;
-  const text = describe(getFocus(), getGrade());
+  if (getInstrument() === 'piano') fields.texture.value = texture;
+  else fields.neck.value = `${neck}`;
+  const text = describe(getFocus(), getGrade(), getInstrument());
   // Screen readers read this line again on every write.
   if (summary.textContent !== text) summary.textContent = text;
   const tucked = techniques.filter(t => !COMMON.includes(t) && (texture === 'patterns' || !(t in ACCOMPANIMENTS)));
   find('summary').textContent = tucked.length ? `More options (${tucked.length} on)` : 'More options';
 }
 
-function isLevelDefault({techniques, moves, reach, texture}: Focus, grade: number): boolean {
-  const level = GRADES[grade];
-  return texture === 'patterns' && moves === level.moves && reach === level.reach
+function isLevelDefault({techniques, moves, reach, texture, neck}: Focus, level: Grade): boolean {
+  return texture === 'patterns' && moves === level.moves && reach === level.reach && neck === level.neck
     && techniques.length === level.techniques.length && techniques.every(t => level.techniques.includes(t));
 }
 
 const DEFAULTS = {grade: '2', bars: '8'};
+const isInstrument = (name: string | null): name is Instrument => Object.hasOwn(INSTRUMENTS, name ?? '');
 
 // Some browsers block storage. The app then starts from its defaults.
 function remember(hash: string) {
@@ -177,8 +204,7 @@ function goToStep(step: number) {
   location.hash = `${params}`;
 }
 
-
-type Address = Settings & Focus & {fingers: boolean; keys: string[]; meters: string[]};
+type Address = Settings & Focus & {instrument: Instrument; fingers: boolean; keys: string[]; meters: string[]};
 
 /** The address holds the whole piece, so Back, reload and shared links all work. */
 function readAddress(): Address {
@@ -195,20 +221,25 @@ function readAddress(): Address {
     return {current, pool: pool.length ? pool : [current]};
   };
   const grade = Number(read('grade'));
-  const level = GRADES[grade];
-  const readNumber = (name: 'moves' | 'reach') => {
+  const named = params.get('instrument');
+  const instrument = isInstrument(named) ? named : 'piano';
+  const level = LEVELS[instrument][grade];
+  const readNumber = <T extends number | undefined>(name: 'moves' | 'reach' | 'neck', fallback: T) => {
     const value = params.get(name);
-    return [...fields[name].options].some(o => o.value === value) ? Number(value) : level[name];
+    return [...fields[name].options].some(o => o.value === value) ? Number(value) : fallback;
   };
   const chosen = params.get('techniques')?.split(',').filter(t => Object.hasOwn(TECHNIQUES, t)) as Technique[];
   const key = readPool('key', 'keys', KEYS, 'C');
   const meter = readPool('meter', 'meters', METERS, '4/4');
   return {
+    instrument,
     grade,
-    techniques: chosen ?? level.techniques,
-    moves: readNumber('moves'),
-    reach: readNumber('reach'),
-    texture: Object.keys(TEXTURES).find(t => t === params.get('texture')) as Texture ?? 'patterns',
+    techniques: playable(chosen ?? level.techniques, instrument),
+    moves: readNumber('moves', level.moves),
+    reach: instrument === 'guitar' ? level.reach : readNumber('reach', level.reach),
+    neck: instrument === 'guitar' ? readNumber('neck', level.neck) : undefined,
+    texture: instrument === 'piano' && Object.hasOwn(TEXTURES, params.get('texture') ?? '')
+      ? params.get('texture') as Texture : 'patterns',
     key: key.current,
     keys: key.pool,
     meter: meter.current,
@@ -222,14 +253,14 @@ function readAddress(): Address {
 function address({key, meter, seed}: Pick<Settings, 'key' | 'meter' | 'seed'>): string {
   const {grade, bars} = fields;
   const focus = getFocus();
-  const isDefault = isLevelDefault(focus, getGrade());
+  const isDefault = isLevelDefault(focus, getLevel());
   return '#' + new URLSearchParams({
+    instrument: getInstrument(),
     grade: grade.value,
     ...(!isDefault && {
       techniques: focus.techniques.join(),
       moves: `${focus.moves}`,
-      reach: `${focus.reach}`,
-      texture: focus.texture,
+      ...(focus.neck ? {neck: `${focus.neck}`} : {reach: `${focus.reach}`, texture: focus.texture}),
     }),
     key,
     keys: keys.get().join(),
@@ -254,6 +285,7 @@ function newPiece() {
 
 function fillForms(): Address {
   const settings = readAddress();
+  setInstrument(settings.instrument);
   for (const {grade, bars} of [fields, quick]) {
     grade.value = `${settings.grade}`;
     bars.value = `${settings.bars}`;
@@ -277,14 +309,25 @@ const MOVES: Record<number, string> = {
   1: 'The hands move almost every bar.',
 };
 
-function describe(focus: Focus, grade: number): string {
-  const {name, summary, newKeys} = GRADES[grade];
-  if (isLevelDefault(focus, grade)) {
+const ORDINALS: Record<number, string> = {1: '1st', 2: '2nd', 5: '5th', 9: '9th'};
+
+function describeNeck({moves, neck = 1}: Focus): string {
+  if (neck === 1) return 'The hand stays in 1st position.';
+  const limit = `up to ${ORDINALS[neck]} position`;
+  if (!moves) return `Each piece stays in one position, ${limit}.`;
+  return `The hand changes position every ${moves === 1 ? 'bar' : `${moves} bars`}, ${limit}.`;
+}
+
+function describe(focus: Focus, grade: number, instrument: Instrument): string {
+  const level = LEVELS[instrument][grade];
+  const {name, summary, newKeys} = level;
+  if (isLevelDefault(focus, level)) {
     return newKeys ? `${summary} New keys at this level: ${newKeys}.` : summary;
   }
-  const names = focus.techniques.filter(t => !(t in ACCOMPANIMENTS)).map(t => TECHNIQUES[t].toLowerCase());
+  const names = focus.techniques.filter(t => !(t in ACCOMPANIMENTS)).map(t => nameOf(t, instrument).toLowerCase());
   const list = new Intl.ListFormat('en').format(names);
   const content = names.length > 4 ? `${names.length} techniques` : list || 'plain rhythms';
+  if (instrument === 'guitar') return `Your mix on ${name}: ${content}. ${describeNeck(focus)}`;
   const takesTurns = focus.texture === 'patterns' && focus.techniques.length === names.length;
   return [
     `Your mix on ${name}: ${content}.`,
@@ -329,7 +372,7 @@ function show() {
   remember(location.hash);
   title.textContent = `${KEYS[settings.key].name}, ${settings.meter}`;
   const unused = misfits(settings.techniques, settings.meter).map(t => TECHNIQUES[t].toLowerCase());
-  about.textContent = describe(settings, settings.grade);
+  about.textContent = describe(settings, settings.grade, settings.instrument);
   if (unused.length) about.append(` Not possible in ${settings.meter}: ${unused.join(', ')}.`);
   draw(generate(settings), settings);
 }
@@ -381,7 +424,7 @@ find('#previous').addEventListener('click', () => goToStep(openStep() - 1));
 find('#start-now').addEventListener('click', newPiece);
 
 /** A new level brings its own techniques. The left-hand choice stays. */
-const useLevel = () => setFocus({...GRADES[getGrade()], texture: getFocus().texture});
+const useLevel = () => setFocus({...getLevel(), texture: fields.texture.value as Texture});
 
 toolbar.addEventListener('change', event => {
   fields.grade.value = quick.grade.value;
@@ -397,7 +440,9 @@ toolbar.addEventListener('change', event => {
 });
 
 setup.addEventListener('change', event => {
-  if (event.target === fields.grade) useLevel();
+  const isInstrumentChange = (event.target as HTMLInputElement).name === 'instrument';
+  if (isInstrumentChange) setInstrument(getInstrument());
+  if (isInstrumentChange || event.target === fields.grade) useLevel();
   else setFocus(getFocus());
   nameReset();
 });

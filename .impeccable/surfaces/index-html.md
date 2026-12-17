@@ -9,7 +9,7 @@ related_targets: ["src/main.ts","src/style.css"]
 
 - **Scope:** the whole app, one page (`index.html`, `src/main.ts`, `src/style.css`).
 - **Mode:** Operate.
-- **Audience and scene:** a learner at the piano. A tablet on the stand or a laptop further away, in an ordinary lit room.
+- **Audience and scene:** a learner at the piano or with a guitar. A tablet on the stand or a laptop further away, in an ordinary lit room.
 - **Job:** read and play a piece, then get the next one with one press. Settings rarely change.
 - **Constraints:** keep every setting, the address format and Back behaviour. No ABRSM branding. No playback claims.
 
@@ -24,7 +24,7 @@ related_targets: ["src/main.ts","src/style.css"]
 - **FIRST VIEWPORT:** Header row with name, level, key, time, bars, finger numbers and New piece on the right. Below it
   the key and time as the heading with the level summary and the Practice setup button, then the sheet across the full width. On narrow screens New
   piece sits in a bar fixed to the bottom.
-- **SETUP SCREEN:** The first visit opens here. Three steps, as the owner asked: key and time, level and left hand, then
-  techniques with More options. The step names are buttons. Next or Start, Back and Start now stay at the bottom.
+- **SETUP SCREEN:** The first visit opens here. Three steps, as the owner asked: instrument, key and time, then level
+  (with left hand for piano, or neck for guitar), then techniques with More options. The step names are buttons. Next or Start, Back and Start now stay at the bottom.
 - **FORM:** The category standard, chosen by the owner over the dealt directions. seed:9d0087832fecb8da
 - **FINISH:** "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"

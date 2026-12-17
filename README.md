@@ -1,6 +1,6 @@
-# Piano sight-reading
+# Sight-reading
 
-Makes short piano pieces for sight-reading practice. Each press of "New piece" writes a new one.
+Makes short piano or guitar pieces for sight-reading practice. Each press of "New piece" writes a new one.
 
 ## Run
 
@@ -20,15 +20,20 @@ npm test
 
 ## Levels
 
-Levels follow the sight-reading parameters in the ABRSM Piano Practical Grades syllabus, 2025-2026.
+Piano levels follow the sight-reading parameters in the ABRSM Piano Practical Grades syllabus, 2025-2026.
+Guitar levels follow the table in the ABRSM Guitar syllabus from 2019. That table starts at Grade 1, so the guitar
+Initial level is our own.
 The years of experience are estimates. ABRSM does not publish them.
 
-The app opens on "Practice setup", which has three steps: key and time, level and left hand, then techniques.
+The app opens on "Practice setup", which has three steps: instrument, key and time, then level, then techniques.
 Press Next to continue, or "Start now" to skip the rest. The next visit starts from your last choices.
 Press "Practice setup" above the music to change them.
 
 Open "More options" for every technique. A level is a starting point. You can tick any rhythm, chord or
 left-hand pattern, and set how often the hands move. A piece uses only the techniques you tick.
+
+### Piano
+
 "Left hand" changes the whole left-hand part:
 
 - Patterns: each section uses one of the ticked patterns.
@@ -38,6 +43,17 @@ left-hand pattern, and set how often the hands move. A piece uses only the techn
   From Grade 7, a hand that covers an octave also gets four-note chords.
 
 A new level keeps this choice and resets the rest.
+
+### Guitar
+
+Guitar music uses one staff. The small 8 under the clef means that the notes sound an octave lower than written.
+"Neck" sets the highest position. A Roman numeral shows the position each time the hand moves. The number under it is
+the finger: 0 is an open string and 1 is the index finger.
+
+Notes that sound together always have a string each and fit under one hand.
+The app does not write tablature, harmonics, slurs or barre chords.
+
+### Both
 
 With many techniques ticked, a short piece may not have room for all of them.
 The level still sets how busy the music is.
@@ -49,8 +65,9 @@ Edit `src/grades.ts` to change what a level contains.
 1. Four-bar phrases follow a form such as AABA. A repeated phrase reuses its first two bars.
 2. Each phrase gets chords that lead to a half cadence or a full cadence.
 3. The left hand plays the chords in one of the chosen patterns, plays full chords, or gets its own melody.
-4. Each hand gets a position on the keyboard and moves as often as you choose.
-5. The right hand gets a melody inside its position. Strong beats use chord notes. Other notes move by step.
+4. Each hand gets a position on the keyboard or the neck and moves as often as you choose.
+5. The right hand, or the guitar, gets a melody inside its position. Strong beats use chord notes. Other notes move by
+   step.
 6. If a chosen technique is missing, the app writes the piece again, up to 40 times.
 
 The page address holds the settings and the seed, so a link always opens the same piece.

@@ -1,5 +1,6 @@
 import type {Event, Piece, Position} from './generate.ts';
-import {barLength, signature, sum, type Key, type Meter, type Note} from './theory.ts';
+import {fretFingers, place} from './guitar.ts';
+import {barLength, semitone, signature, sum, type Key, type Meter, type Note} from './theory.ts';
 
 const LETTERS = 'CDEFGAB';
 const ACCIDENTALS: Record<number, string> = {[-2]: '__', [-1]: '_', 0: '=', 1: '^', 2: '^^'};
@@ -12,10 +13,13 @@ export interface Layout {
 }
 
 /** Writes a piece in ABC notation, one ABC unit per sixteenth. */
-export function toAbc({key, meter, bars}: Piece, name: string, meterName: string, layout: Layout): string {
+export function toAbc({instrument, key, meter, bars}: Piece, name: string, meterName: string, layout: Layout): string {
+  const isGuitar = instrument === 'guitar';
   const shown: Record<'right' | 'left', Position | null> = {right: null, left: null};
-  const writeBar = (events: Event[], hand: 'right' | 'left') => {
-    if (!events.some(e => e.notes.length)) return `z${barLength(meter) / 3}`;
+  const writeBar = (events: Event[], hand: 'right' | 'left', under: Event[] = []) => {
+    // A rest under the melody would look like a rest for the whole guitar.
+    const rest = isGuitar && hand === 'left' ? 'x' : 'z';
+    if (!events.some(e => e.notes.length)) return `${rest}${barLength(meter) / 3}`;
     const accidentals = new Map<number, number>();
     const starts = new Set(meter.beats.map((_, i) => sum(meter.beats.slice(0, i))));
     let tripletLeft = 0;
@@ -25,28 +29,38 @@ export function toAbc({key, meter, bars}: Piece, name: string, meterName: string
         prefix += '(3';
         tripletLeft = 2;
       }
-      if (layout.fingers && event.notes.length && !samePosition(shown[hand], event.position)) {
+      const isMoved = event.notes.length && !samePosition(shown[hand], event.position);
+      if (layout.fingers && isMoved && !(isGuitar && hand === 'left')) {
         shown[hand] = event.position;
-        prefix += fingering(event.notes.map(n => n.step), event.position, hand).map(f => `!${f}!`).join('');
+        const fret = event.position[2];
+        const bass = under.find(e => e.t <= event.t && event.t < e.t + e.dur)?.notes ?? [];
+        const pitches = [...bass, ...event.notes].map(n => semitone(key, n));
+        const fingers = fret ? fretFingers(place(pitches, fret)!, fret).slice(bass.length)
+          : fingering(event.notes.map(n => n.step), event.position, hand);
+        prefix += (fret ? `"^${ROMAN[fret]}"` : '') + fingers.map(f => `!${f}!`).join('');
       }
-      return prefix + writeEvent(event, key, meter, accidentals);
+      return prefix + writeEvent(event, key, meter, accidentals, rest);
     }).join('');
   };
 
-  const lines = [
-    'X:1', `M:${meterName}`, 'L:1/16', `K:${name}`,
-    '%%score {RH | LH}', '%%stretchlast 1', 'V:RH clef=treble', 'V:LH clef=bass',
-  ];
+  const hasLeft = !isGuitar || bars.some(b => b.left.length);
+  const staves = !isGuitar ? ['%%score {RH | LH}', 'V:RH clef=treble', 'V:LH clef=bass']
+    : hasLeft ? ['%%score (RH LH)', 'V:RH clef=treble-8 stem=up', 'V:LH clef=treble-8 stem=down']
+    : ['V:RH clef=treble-8'];
+  const lines = ['X:1', `M:${meterName}`, 'L:1/16', `K:${name}`, '%%stretchlast 1', ...staves];
   for (let i = 0; i < bars.length; i += layout.barsPerLine) {
     const row = bars.slice(i, i + layout.barsPerLine);
     const end = i + layout.barsPerLine >= bars.length ? '|]' : '|';
-    lines.push(`[V:RH]${row.map(b => writeBar(b.right, 'right')).join('|')}${end}`);
-    lines.push(`[V:LH]${row.map(b => writeBar(b.left, 'left')).join('|')}${end}`);
+    lines.push(`[V:RH]${row.map(b => writeBar(b.right, 'right', b.left)).join('|')}${end}`);
+    if (hasLeft) lines.push(`[V:LH]${row.map(b => writeBar(b.left, 'left')).join('|')}${end}`);
   }
   return lines.join('\n');
 }
 
-const samePosition = (a: Position | null, b: Position) => a?.[0] === b[0] && a[1] === b[1];
+const ROMAN: Record<number, string> = {1: 'I', 2: 'II', 3: 'III', 5: 'V', 7: 'VII', 9: 'IX'};
+
+const samePosition = (a: Position | null, b: Position) =>
+  b[2] ? a?.[2] === b[2] : a?.[0] === b[0] && a[1] === b[1];
 
 /** Fingers for notes played together, lowest note first. No finger plays two notes. */
 export function fingering(steps: number[], position: Position, hand: 'right' | 'left'): number[] {
@@ -66,14 +80,14 @@ export function finger(step: number, [low, high]: Position, hand: 'right' | 'lef
   return hand === 'right' ? 1 + fromLow : 5 - fromLow;
 }
 
-function writeEvent(event: Event, key: Key, meter: Meter, accidentals: Map<number, number>): string {
+function writeEvent(event: Event, key: Key, meter: Meter, accidentals: Map<number, number>, rest: string): string {
   const notes = event.notes.map(n => writeNote(n, key, accidentals));
   const plain = event.notes.map(n => writePitch(n.step));
   const chord = (ns: string[]) => (ns.length > 1 ? `[${ns.join('')}]` : ns[0]);
   const parts = event.triplet ? [event.dur * 1.5] : splitLength(event.t, event.dur, meter);
   return parts.map((dur, i) => {
     const length = dur % 3 ? `${dur}/3` : `${dur / 3}`;
-    if (!notes.length) return `z${length}`;
+    if (!notes.length) return rest + length;
     const isLast = i === parts.length - 1;
     return chord(i ? plain : notes) + length + (!isLast || event.tie ? '-' : '');
   }).join('');
@@ -105,7 +119,7 @@ function writeNote(note: Note, key: Key, accidentals: Map<number, number>): stri
 /** Below this scale the staff is too small to read from the keyboard. */
 const READABLE = 0.8;
 const LARGEST = 2;
-const LINE_HEIGHT = 175;
+const LINE_HEIGHT = {piano: 175, guitar: 120};
 
 /**
  * Picks how many bars go on a line and how large to draw them, for a space in pixels.
@@ -119,7 +133,7 @@ export function fitSheet(piece: Piece, width: number, height: number): {barsPerL
       return sum(barWidths.slice(i * barsPerLine, (i + 1) * barsPerLine));
     });
     const acrossScale = width / (110 + Math.max(...lines));
-    const downScale = height / (lineCount * LINE_HEIGHT);
+    const downScale = height / (lineCount * LINE_HEIGHT[piece.instrument]);
     return {barsPerLine, acrossScale, scale: Math.min(acrossScale, downScale, LARGEST)};
   });
   const largest = options.reduce((best, o) => (o.scale > best.scale ? o : best));

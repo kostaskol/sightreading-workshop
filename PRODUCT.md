@@ -8,13 +8,14 @@ web
 
 ## Users
 
-The owner, plus a few people they know who are learning piano, possibly at other levels. They sit at a piano. The
-screen is a tablet on the music stand or a laptop or monitor further away. Both hands are busy while they play.
+The owner, plus a few people they know who are learning piano or guitar, possibly at other levels. They sit with the
+instrument. The screen is a tablet on the music stand or a laptop or monitor further away. Both hands are busy
+while they play.
 
 ## Product Purpose
 
-Practise sight-reading and the feeling of where the hands are on the keyboard. The app writes a new short piano piece
-on every press of one button, without end. A session is many quick pieces: play once, go straight to the next.
+Practise sight-reading and the feeling of where the hands are on the keyboard or the neck. The app writes a new short
+piece on every press of one button, without end. A session is many quick pieces: play once, go straight to the next.
 Settings rarely change within a session. Success is that the player reads a piece with no friction and is on the next
 one at once.
 
@@ -29,8 +30,9 @@ Every piece is planned from hand positions first and written to the published si
 
 ## Capabilities and Constraints
 
-- Settings: level (Initial to Grade 8), one or more keys, one or more time signatures, 8 to 32 bars, finger numbers
-  on or off. With several keys or times ticked, each new piece picks one of each at random.
+- Instruments: piano and guitar. Guitar has one staff, neck positions and fretting fingers, and no tablature.
+- Settings: instrument, level (Initial to Grade 8), one or more keys, one or more time signatures, 8 to 32 bars,
+  finger numbers on or off. With several keys or times ticked, each new piece picks one of each at random.
 - Each level shows an estimate of years of experience and a plain summary. The estimates are ours, not from ABRSM.
 - The app opens on a three-step setup that shows the last choices. One press on Start now skips it. Nothing else is
   stored.
@@ -43,7 +45,7 @@ Every piece is planned from hand positions first and written to the published si
 
 - The owner chose the familiar look: a clean white app on a light grey page with one blue button. Keep to what people
   already know from good everyday web tools.
-- The name "Piano sight-reading" is a plain description.
+- The name "Sight-reading" is a plain description.
 
 ## Product Principles
 

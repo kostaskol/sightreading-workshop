@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
-    <title>Piano sight-reading</title>
+    <title>Sight-reading</title>
     <link
       rel="icon"
       href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='white' stroke='black' d='M1 1h14v14H1z'/><path d='M4 1h3v8H4zM9 1h3v8H9z'/></svg>"
@@ -20,12 +20,16 @@
           <button type="button" class="plain" id="cancel">Back to the music</button>
         </div>
         <ol id="steps">
-          <li><button type="button" class="plain">1. Key and time</button></li>
+          <li><button type="button" class="plain">1. Basics</button></li>
           <li><button type="button" class="plain">2. Level</button></li>
           <li><button type="button" class="plain">3. Techniques</button></li>
         </ol>
         <div class="card">
-          <div class="step" role="group" aria-label="Step 1 of 3: Key and time" tabindex="-1">
+          <div class="step" role="group" aria-label="Step 1 of 3: Basics" tabindex="-1">
+            <section role="radiogroup" aria-labelledby="instruments-title">
+              <h2 id="instruments-title">Instrument</h2>
+              <div class="chips" id="instruments"></div>
+            </section>
             <section role="group" aria-labelledby="keys-title" aria-describedby="keys-help">
               <div>
                 <h2 id="keys-title">Key</h2>
@@ -57,7 +61,21 @@
                 <p id="summary" aria-live="polite"></p>
               </div>
             </section>
-            <section role="radiogroup" aria-labelledby="textures-title">
+            <section class="guitar-only" role="group" aria-labelledby="neck-title" aria-describedby="neck-help">
+              <div>
+                <h2 id="neck-title">Neck</h2>
+                <p id="neck-help">How far up the hand goes.</p>
+              </div>
+              <div class="line">
+                <select name="neck" aria-label="Highest position">
+                  <option value="1">1st position only</option>
+                  <option value="2">Up to 2nd position</option>
+                  <option value="5">Up to 5th position</option>
+                  <option value="9">Up to 9th position</option>
+                </select>
+              </div>
+            </section>
+            <section class="piano-only" role="radiogroup" aria-labelledby="textures-title">
               <h2 id="textures-title">Left hand</h2>
               <div class="chips" id="textures"></div>
             </section>
@@ -70,7 +88,8 @@
               </div>
               <div>
                 <div class="chips wide" id="common"></div>
-                <label class="moves">Hands move
+                <label class="moves">
+                  <span class="piano-only">Hands move</span><span class="guitar-only">Position changes</span>
                   <select name="moves">
                     <option value="0">Never</option>
                     <option value="4">Every 4 bars</option>
@@ -83,15 +102,15 @@
                   <p>The grade shows the first level that uses each one.</p>
                   <div class="groups">
                     <fieldset id="rhythm"><legend>Rhythm</legend></fieldset>
-                    <fieldset id="left">
+                    <fieldset id="left" class="piano-only">
                       <legend>Left-hand patterns</legend>
                       <p>Each section uses one. Tick none and the hands take turns.</p>
                     </fieldset>
                     <div>
-                      <fieldset id="right"><legend>Right hand</legend></fieldset>
+                      <fieldset id="right"><legend><span class="piano-only">Right hand</span><span class="guitar-only">Chords</span></legend></fieldset>
                       <fieldset id="both">
-                        <legend>Both hands</legend>
-                        <label class="field">Hand covers
+                        <legend><span class="piano-only">Both hands</span><span class="guitar-only">Notes</span></legend>
+                        <label class="field piano-only">Hand covers
                           <select name="reach">
                             <option value="5">5 keys</option>
                             <option value="6">6 keys</option>
@@ -120,7 +139,7 @@
     <div id="practice" hidden>
       <header>
         <form id="settings">
-          <strong class="name">Piano sight-reading</strong>
+          <strong class="name">Sight-reading</strong>
           <select name="grade" aria-label="Level"></select>
           <span hidden id="key-label">Key</span>
           <button

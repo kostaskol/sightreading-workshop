@@ -363,6 +363,10 @@ fieldset small {
   grid-template-columns: repeat(3, 1fr);
 }
 
+#instruments {
+  grid-template-columns: 1fr 1fr;
+}
+
 #textures label {
   align-items: start;
   padding: 10px 12px;
@@ -428,6 +432,11 @@ fieldset p {
 .field {
   justify-content: space-between;
   min-height: 52px;
+}
+
+[data-instrument='guitar'] .piano-only,
+[data-instrument='piano'] .guitar-only {
+  display: none;
 }
 
 /* Patterns only matter when the left hand plays them. */

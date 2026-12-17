@@ -1,3 +1,10 @@
+export const INSTRUMENTS = {
+  piano: 'Piano',
+  guitar: 'Guitar',
+};
+
+export type Instrument = keyof typeof INSTRUMENTS;
+
 /** Left-hand patterns. Each section of a piece uses one. */
 export const ACCOMPANIMENTS = {
   held: 'Long single notes',
@@ -29,6 +36,11 @@ export const NOTES = {
   chromatic: 'Notes outside the key',
 };
 
+/** Only for guitar. */
+export const THUMB = {
+  bass: 'Bass notes under the melody',
+};
+
 /** What the left hand does through the whole piece. */
 export const TEXTURES = {
   patterns: {name: 'Patterns', note: 'Shapes that suit the level. Change them in step 3.'},
@@ -37,9 +49,9 @@ export const TEXTURES = {
 };
 
 /** Techniques that players look for most. */
-export const COMMON: Technique[] = ['dottedQuarters', 'sixteenths', 'syncopation', 'pairs'];
+export const COMMON: Technique[] = ['dottedQuarters', 'sixteenths', 'syncopation', 'pairs', 'bass'];
 
-export const TECHNIQUES = {...RHYTHMS, ...CHORDS, ...ACCOMPANIMENTS, ...NOTES};
+export const TECHNIQUES = {...RHYTHMS, ...CHORDS, ...THUMB, ...ACCOMPANIMENTS, ...NOTES};
 
 export type Accompaniment = keyof typeof ACCOMPANIMENTS;
 export type Rhythm = keyof typeof RHYTHMS;
@@ -55,6 +67,8 @@ export interface Focus {
   /** Keys under one hand at one time. 5 is one finger per key. */
   reach: number;
   texture: Texture;
+  /** Highest neck position on guitar. */
+  neck?: number;
 }
 
 export interface Grade extends Omit<Focus, 'texture'> {
@@ -178,3 +192,89 @@ export const GRADES: Grade[] = [
     twoChordBars: 0.6, seventh: 0.9, chromatic: 0.4, chords: 0.5,
   },
 ];
+
+interface GuitarLevel extends Pick<Grade, 'summary' | 'newKeys' | 'techniques' | 'moves' | 'reach'> {
+  neck: number;
+}
+
+// Follows the sight-reading table in the ABRSM Guitar syllabus from 2019. reach is the melody range in staff steps.
+const GUITAR_LEVELS: GuitarLevel[] = [
+  {
+    summary: 'One note at a time, on the top three strings. Five notes in 1st position.',
+    newKeys: '',
+    techniques: [],
+    moves: 0, reach: 5, neck: 1,
+  },
+  {
+    summary: 'One note at a time, in 1st position.',
+    newKeys: 'C, G and F major, A and E minor',
+    techniques: [],
+    moves: 0, reach: 8, neck: 1,
+  },
+  {
+    summary: 'One note at a time, in 1st position. Dotted quarter notes.',
+    newKeys: 'D minor',
+    techniques: ['dottedQuarters'],
+    moves: 0, reach: 8, neck: 1,
+  },
+  {
+    summary: 'The hand changes between 1st and 2nd position. Rests inside phrases.',
+    newKeys: 'D major',
+    techniques: ['dottedQuarters', 'rests'],
+    moves: 4, reach: 9, neck: 2,
+  },
+  {
+    summary: 'Bass notes under the melody, simple sixteenths and ties. Notes from outside the key appear.',
+    newKeys: 'A major',
+    techniques: ['dottedQuarters', 'rests', 'ties', 'sixteenths', 'bass', 'chromatic'],
+    moves: 4, reach: 9, neck: 2,
+  },
+  {
+    summary: 'Positions up to the 5th, syncopation and two-note chords.',
+    newKeys: 'B minor',
+    techniques: [
+      'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'pairs', 'bass', 'chromatic',
+    ],
+    moves: 2, reach: 11, neck: 5,
+  },
+  {
+    summary: 'Positions above the 5th, triplets and three-note chords.',
+    newKeys: 'B♭ major, F♯ minor',
+    techniques: [
+      'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs', 'threes',
+      'bass', 'chromatic',
+    ],
+    moves: 2, reach: 12, neck: 9,
+  },
+  {
+    summary: 'The hand changes position almost every bar, with a wider melody.',
+    newKeys: 'E major, G minor',
+    techniques: [
+      'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs', 'threes',
+      'bass', 'chromatic',
+    ],
+    moves: 1, reach: 14, neck: 9,
+  },
+  {
+    summary: 'Dense rhythms, more chords and wide jumps along the neck.',
+    newKeys: 'C minor',
+    techniques: [
+      'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs', 'threes',
+      'bass', 'chromatic',
+    ],
+    moves: 1, reach: 15, neck: 9,
+  },
+];
+
+export const LEVELS: Record<Instrument, Grade[]> = {
+  piano: GRADES,
+  guitar: GRADES.map((grade, i) => ({...grade, ...GUITAR_LEVELS[i]})),
+};
+
+export const nameOf = (technique: Technique, instrument: Instrument) =>
+  instrument === 'guitar' && technique === 'pairs' ? 'Two-note chords' : TECHNIQUES[technique];
+
+/** The techniques an instrument can play. */
+export function playable(techniques: Technique[], instrument: Instrument): Technique[] {
+  return techniques.filter(t => !(t in (instrument === 'guitar' ? ACCOMPANIMENTS : THUMB)));
+}
