@@ -43,8 +43,8 @@ export const THUMB = {
 
 /** What the left hand does through the whole piece. */
 export const TEXTURES = {
-  patterns: {name: 'Patterns', note: 'Shapes that suit the level. Change them in step 3.'},
-  line: {name: 'Bach-style melody', note: 'A tune of its own that echoes the right hand.'},
+  patterns: {name: 'Simple accompaniment', note: 'Patterns such as broken chords. Change them in step 3.'},
+  line: {name: 'Bach-style melody', note: 'A second tune that echoes the right hand.'},
   chords: {name: 'Full chords', note: 'Whole chords with rests between them.'},
 };
 
@@ -123,7 +123,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 3',
     experience: 'about 3 years',
-    summary: 'Each hand moves to a new position every four bars. Two-note chords and simple sixteenths.',
+    summary: 'Each hand moves to a new position every four bars. Two-note chords and simple sixteenth notes.',
     newKeys: 'A, B♭ and E♭ major, B minor',
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'pairs', 'held', 'two', 'dyad',
@@ -146,7 +146,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 5',
     experience: '4 to 5 years',
-    summary: 'Wider hand shapes and syncopation. Both hands can play two notes at once.',
+    summary: 'Each hand covers six keys, with syncopation and two-note chords.',
     newKeys: 'E and A♭ major, F♯ and C minor',
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'pairs', 'dyad', 'oompah',
@@ -170,7 +170,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 7',
     experience: '7 to 8 years',
-    summary: 'Octave hand shapes in both hands, with larger jumps.',
+    summary: 'Each hand covers an octave, with larger jumps.',
     newKeys: '',
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs',
@@ -182,7 +182,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 8',
     experience: '8 years or more',
-    summary: 'Three-note chords in either hand, dense rhythms and wide jumps.',
+    summary: 'Three-note chords in either hand, busy rhythms and wide jumps.',
     newKeys: 'B and D♭ major',
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs',
@@ -200,7 +200,7 @@ interface GuitarLevel extends Pick<Grade, 'summary' | 'newKeys' | 'techniques' |
 // Follows the sight-reading table in the ABRSM Guitar syllabus from 2019. reach is the melody range in staff steps.
 const GUITAR_LEVELS: GuitarLevel[] = [
   {
-    summary: 'One note at a time, on the top three strings. Five notes in 1st position.',
+    summary: 'One note at a time, on the three thinnest strings. Five notes in 1st position.',
     newKeys: '',
     techniques: [],
     moves: 0, reach: 5, neck: 1,
@@ -224,7 +224,7 @@ const GUITAR_LEVELS: GuitarLevel[] = [
     moves: 4, reach: 9, neck: 2,
   },
   {
-    summary: 'Bass notes under the melody, simple sixteenths and ties. Notes from outside the key appear.',
+    summary: 'Bass notes under the melody, simple sixteenth notes and ties. Notes from outside the key appear.',
     newKeys: 'A major',
     techniques: ['dottedQuarters', 'rests', 'ties', 'sixteenths', 'bass', 'chromatic'],
     moves: 4, reach: 9, neck: 2,
@@ -238,7 +238,7 @@ const GUITAR_LEVELS: GuitarLevel[] = [
     moves: 2, reach: 11, neck: 5,
   },
   {
-    summary: 'Positions above the 5th, triplets and three-note chords.',
+    summary: 'Positions up to the 9th, triplets and three-note chords.',
     newKeys: 'B♭ major, F♯ minor',
     techniques: [
       'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs', 'threes',
@@ -247,7 +247,7 @@ const GUITAR_LEVELS: GuitarLevel[] = [
     moves: 2, reach: 12, neck: 9,
   },
   {
-    summary: 'The hand changes position almost every bar, with a wider melody.',
+    summary: 'The hand changes position almost every bar. The melody has a wider range.',
     newKeys: 'E major, G minor',
     techniques: [
       'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs', 'threes',
@@ -256,7 +256,7 @@ const GUITAR_LEVELS: GuitarLevel[] = [
     moves: 1, reach: 14, neck: 9,
   },
   {
-    summary: 'Dense rhythms, more chords and wide jumps along the neck.',
+    summary: 'Busy rhythms, more chords and wide jumps along the neck.',
     newKeys: 'C minor',
     techniques: [
       'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs', 'threes',

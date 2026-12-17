@@ -29,14 +29,14 @@ The app opens on "Practice setup", which has three steps: instrument, key and ti
 Press Next to continue, or "Start now" to skip the rest. The next visit starts from your last choices.
 Press "Practice setup" above the music to change them.
 
-Open "More options" for every technique. A level is a starting point. You can tick any rhythm, chord or
-left-hand pattern, and set how often the hands move. A piece uses only the techniques you tick.
+Open "More options" for every technique. A level is a starting point. You can select any rhythm, chord or
+left-hand pattern, and set how often the hands move. A piece uses only the techniques you select.
 
 ### Piano
 
 "Left hand" changes the whole left-hand part:
 
-- Patterns: each section uses one of the ticked patterns.
+- Simple accompaniment: each section uses one of the selected patterns.
 - Bach-style melody: the left hand repeats the opening tune, then moves while the right hand holds.
 - Full chords: whole chords with pauses between them, each close to the one before it.
   The left hand covers an octave. Higher levels add offbeat rhythms and new shapes of the same chord.
@@ -47,15 +47,15 @@ A new level keeps this choice and resets the rest.
 ### Guitar
 
 Guitar music uses one staff. The small 8 under the clef means that the notes sound an octave lower than written.
-"Neck" sets the highest position. A Roman numeral shows the position each time the hand moves. The number under it is
-the finger: 0 is an open string and 1 is the index finger.
+"Highest position" sets how far up the neck the hand goes. A Roman numeral shows the position each time the hand
+moves. The number under it is the finger: 0 is an open string and 1 is the index finger.
 
 Notes that sound together always have a string each and fit under one hand.
 The app does not write tablature, harmonics, slurs or barre chords.
 
 ### Both
 
-With many techniques ticked, a short piece may not have room for all of them.
+With many techniques selected, a short piece may not have room for all of them.
 The level still sets how busy the music is.
 
 Edit `src/grades.ts` to change what a level contains.

@@ -32,7 +32,7 @@ Every piece is planned from hand positions first and written to the published si
 
 - Instruments: piano and guitar. Guitar has one staff, neck positions and fretting fingers, and no tablature.
 - Settings: instrument, level (Initial to Grade 8), one or more keys, one or more time signatures, 8 to 32 bars,
-  finger numbers on or off. With several keys or times ticked, each new piece picks one of each at random.
+  finger numbers on or off. With several keys or times selected, each new piece picks one of each at random.
 - Each level shows an estimate of years of experience and a plain summary. The estimates are ours, not from ABRSM.
 - The app opens on a three-step setup that shows the last choices. One press on Start now skips it. Nothing else is
   stored.
@@ -45,7 +45,7 @@ Every piece is planned from hand positions first and written to the published si
 
 - The owner chose the familiar look: a clean white app on a light grey page with one blue button. Keep to what people
   already know from good everyday web tools.
-- The name "Sight-reading" is a plain description.
+- The names "Piano sight-reading" and "Guitar sight-reading" are plain descriptions.
 
 ## Product Principles
 

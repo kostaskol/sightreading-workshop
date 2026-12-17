@@ -121,7 +121,7 @@ const getInstrument = () => fields.instrument.value as Instrument;
 
 function setInstrument(instrument: Instrument) {
   fields.instrument.value = instrument;
-  setup.dataset.instrument = instrument;
+  document.body.dataset.instrument = instrument;
   for (const {label, name, level, technique} of techniqueRows) {
     label.hidden = !playable([technique], instrument).length;
     name.textContent = nameOf(technique, instrument);
@@ -303,19 +303,18 @@ const nameReset = () => {
 };
 
 const MOVES: Record<number, string> = {
-  0: 'Each hand stays in place.',
-  4: 'Each hand moves every four bars.',
-  2: 'Each hand moves every two bars.',
-  1: 'The hands move almost every bar.',
+  0: 'Each hand stays in one position.',
+  4: 'Each hand changes position every 4 bars.',
+  2: 'Each hand changes position every 2 bars.',
+  1: 'The hands change position almost every bar.',
 };
 
 const ORDINALS: Record<number, string> = {1: '1st', 2: '2nd', 5: '5th', 9: '9th'};
 
 function describeNeck({moves, neck = 1}: Focus): string {
   if (neck === 1) return 'The hand stays in 1st position.';
-  const limit = `up to ${ORDINALS[neck]} position`;
-  if (!moves) return `Each piece stays in one position, ${limit}.`;
-  return `The hand changes position every ${moves === 1 ? 'bar' : `${moves} bars`}, ${limit}.`;
+  if (!moves) return `Each piece stays in one position, the ${ORDINALS[neck]} or lower.`;
+  return `The hand changes position every ${moves === 1 ? 'bar' : `${moves} bars`}, up to the ${ORDINALS[neck]}.`;
 }
 
 function describe(focus: Focus, grade: number, instrument: Instrument): string {
