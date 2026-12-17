@@ -33,7 +33,7 @@
             <section role="group" aria-labelledby="keys-title" aria-describedby="keys-help">
               <div>
                 <h2 id="keys-title">Key</h2>
-                <p id="keys-help">Choose one or more. Each new piece uses one of them.</p>
+                <p id="keys-help" aria-live="polite">Choose one or more. Each new piece uses one of them.</p>
               </div>
               <div id="keys">
                 <h3>Major</h3>
@@ -45,7 +45,7 @@
             <section role="group" aria-labelledby="meters-title" aria-describedby="meters-help">
               <div>
                 <h2 id="meters-title">Time signature</h2>
-                <p id="meters-help">Choose one or more.</p>
+                <p id="meters-help" aria-live="polite">Choose one or more.</p>
               </div>
               <div class="chips" id="meters"></div>
             </section>
@@ -59,12 +59,15 @@
                   <select name="bars" aria-label="Length"></select>
                 </div>
                 <p id="summary" aria-live="polite"></p>
+                <button type="button" class="plain reset" id="reset-level"></button>
               </div>
             </section>
             <section class="guitar-only" role="group" aria-labelledby="neck-title" aria-describedby="neck-help">
               <div>
                 <h2 id="neck-title">Highest position</h2>
-                <p id="neck-help">The position is the fret under your index finger. The music shows it as a Roman numeral.</p>
+                <p id="neck-help">
+                    The position is the fret under your index finger. The music shows it as a Roman numeral.
+                  </p>
               </div>
               <div class="line">
                 <select name="neck" aria-label="Highest position">
@@ -89,7 +92,8 @@
               <div>
                 <div class="chips wide" id="common"></div>
                 <label class="moves">
-                  <span class="piano-only">Hands change position</span><span class="guitar-only">Hand changes position</span>
+                  <span class="piano-only">Hands change position</span>
+                    <span class="guitar-only">Hand changes position</span>
                   <select name="moves">
                     <option value="0">Never</option>
                     <option value="4">Every 4 bars</option>
@@ -107,9 +111,17 @@
                       <p>Each part of the piece uses one. With none selected, the hands take turns.</p>
                     </fieldset>
                     <div>
-                      <fieldset id="right"><legend><span class="piano-only">Right hand</span><span class="guitar-only">Chords</span></legend></fieldset>
+                      <fieldset id="right">
+                        <legend>
+                          <span class="piano-only">Right hand</span>
+                          <span class="guitar-only">Chords</span>
+                        </legend>
+                      </fieldset>
                       <fieldset id="both">
-                        <legend><span class="piano-only">Both hands</span><span class="guitar-only">Notes</span></legend>
+                        <legend>
+                            <span class="piano-only">Both hands</span>
+                            <span class="guitar-only">Notes</span>
+                          </legend>
                         <label class="field piano-only">Each hand covers
                           <select name="reach">
                             <option value="5">5 keys</option>
@@ -121,7 +133,7 @@
                     </div>
                   </div>
                   <div class="line">
-                    <button type="button" class="plain" id="reset"></button>
+                    <button type="button" class="plain reset"></button>
                     <button type="button" class="plain" id="clear">Clear all techniques</button>
                   </div>
                 </details>
@@ -139,7 +151,11 @@
     <div id="practice" hidden>
       <header>
         <form id="settings">
-          <strong class="name"><span class="piano-only">Piano</span><span class="guitar-only">Guitar</span> sight-reading</strong>
+          <strong class="name">
+            <span class="piano-only">Piano</span>
+            <span class="guitar-only">Guitar</span>
+            sight-reading
+          </strong>
           <select name="grade" aria-label="Level"></select>
           <span hidden id="key-label">Key</span>
           <button
@@ -149,7 +165,9 @@
             popovertarget="key-list"
             aria-labelledby="key-label key-button"
           ></button>
-          <div popover class="choices" id="key-list" role="group" aria-label="Keys to practice"><p>Choose one or more</p></div>
+          <div popover class="choices" id="key-list" role="group" aria-label="Keys to practice">
+            <p>Choose one or more</p>
+          </div>
           <span hidden id="meter-label">Time signature</span>
           <button
             type="button"
@@ -158,19 +176,46 @@
             popovertarget="meter-list"
             aria-labelledby="meter-label meter-button"
           ></button>
-          <div popover class="choices" id="meter-list" role="group" aria-label="Time signatures to practice"><p>Choose one or more</p></div>
+          <div popover class="choices" id="meter-list" role="group" aria-label="Time signatures to practice">
+            <p>Choose one or more</p>
+          </div>
           <select name="bars" aria-label="Length"></select>
-          <label class="switch"><input type="checkbox" role="switch" name="fingers" /><span class="piano-only">Finger numbers</span><span class="guitar-only">Fingering</span></label>
+          <label class="switch">
+            <input type="checkbox" role="switch" name="fingers" />
+            <span class="piano-only">Finger numbers</span>
+            <span class="guitar-only">Fingering</span>
+          </label>
           <div class="next"><button type="submit" id="next">New piece</button></div>
         </form>
       </header>
       <main>
         <div class="heading">
           <h1 id="title" aria-live="polite"></h1>
+          <div id="info">
+            <button type="button" popovertarget="about" aria-label="About this piece">
+              <svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true">
+                <circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+                <path d="M10 9v5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+                <circle cx="10" cy="6.25" r="1.1" fill="currentColor" />
+              </svg>
+            </button>
+            <p popover id="about"></p>
+          </div>
           <button type="button" class="plain" id="open-setup">Practice setup</button>
-          <p id="about"></p>
         </div>
-        <div class="card"><div id="sheet"></div></div>
+        <div class="card">
+          <div id="sheet"></div>
+          <div id="foot">
+            <p id="marks">
+              Roman numeral: the fret under your index finger. Number: the finger, where 0 is an open string.
+            </p>
+            <div id="pager" role="group" aria-label="Pages">
+              <button type="button" class="plain" id="page-back">Previous page</button>
+              <output id="page"></output>
+              <button type="button" class="plain" id="page-on">Next page</button>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
     <script type="module" src="/src/main.ts"></script>

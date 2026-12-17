@@ -1,11 +1,11 @@
 import abcjs from 'abcjs';
-import {fitSheet, toAbc} from './abc.ts';
+import {fillPages, fitSheet, toAbc} from './abc.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
-  ACCOMPANIMENTS, CHORDS, COMMON, GRADES, INSTRUMENTS, LEVELS, nameOf, NOTES, playable, RHYTHMS, TECHNIQUES, TEXTURES,
-  THUMB, type Focus, type Grade, type Instrument, type Technique, type Texture,
+  ACCOMPANIMENTS, CHORDS, COMMON, GRADES, harderKeys, INSTRUMENTS, LEVELS, nameOf, NOTES, playable, RHYTHMS,
+  TECHNIQUES, TEXTURES, THUMB, type Focus, type Grade, type Instrument, type Technique, type Texture,
 } from './grades.ts';
-import {KEYS, METERS} from './theory.ts';
+import {KEYS, METERS, sum} from './theory.ts';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const practice = find('#practice');
@@ -16,7 +16,10 @@ const about = find('#about');
 const summary = find('#summary');
 const sheet = find('#sheet');
 const card = sheet.parentElement!;
-const reset = find('#reset');
+const foot = find('#foot');
+const marks = find('#marks');
+const pager = find('#pager');
+const resetLevel = find('#reset-level');
 const cancel = find('#cancel');
 
 type SelectName = 'grade' | 'bars' | 'moves' | 'reach' | 'neck';
@@ -38,20 +41,26 @@ function choice(type: 'checkbox' | 'radio', value: string, ...content: (string |
   return {box, label};
 }
 
-/** Checkboxes where at least one always stays ticked. */
-function pool(list: HTMLElement, options: Options) {
+/** Checkboxes. With a help line, the form asks for a choice there and cannot continue while none is checked. */
+function pool(list: HTMLElement, options: Options, help?: HTMLElement, message = '') {
+  const hint = help?.textContent ?? '';
   const boxes = options.map(([value, text]) => {
     const {box, label} = choice('checkbox', value, text);
     list.append(label);
     return box;
   });
-  list.addEventListener('change', event => {
-    if (!boxes.some(b => b.checked)) (event.target as HTMLInputElement).checked = true;
-  });
+  const validate = () => {
+    if (!help) return;
+    const isEmpty = !boxes.some(b => b.checked);
+    boxes[0].setCustomValidity(isEmpty ? message : '');
+    help.textContent = isEmpty ? message : hint;
+  };
+  list.addEventListener('change', validate);
   return {
     get: () => boxes.filter(b => b.checked).map(b => b.value),
     set(values: string[]) {
       for (const box of boxes) box.checked = values.includes(box.value);
+      validate();
     },
   };
 }
@@ -59,8 +68,10 @@ function pool(list: HTMLElement, options: Options) {
 /** A pool that opens from a button. */
 function picker(name: string, plural: string, options: Options) {
   const button = find(`#${name}-button`);
-  const list = pool(find(`#${name}-list`), options);
+  const popover = find(`#${name}-list`);
+  const list = pool(popover, options);
   return {
+    popover,
     get: list.get,
     set(values: string[]) {
       list.set(values);
@@ -74,14 +85,14 @@ const keyOptions: Options = Object.entries(KEYS).map(([id, k]) => [id, k.name]);
 const meterOptions: Options = Object.keys(METERS).map(m => [m, m]);
 const quickKeys = picker('key', 'keys', keyOptions);
 const quickMeters = picker('meter', 'times', meterOptions);
-const keys = pool(find('#keys'), keyOptions);
+const keys = pool(find('#keys'), keyOptions, find('#keys-help'), 'Choose at least one key.');
 for (const box of document.querySelectorAll<HTMLInputElement>('#keys input')) {
   const [tonic, mode] = KEYS[box.value].name.split(' ');
   box.ariaLabel = KEYS[box.value].name;
   box.nextSibling!.textContent = tonic;
   find(`#keys .chips:${mode === 'major' ? 'nth-of-type(1)' : 'nth-of-type(2)'}`).append(box.parentElement!);
 }
-const meters = pool(find('#meters'), meterOptions);
+const meters = pool(find('#meters'), meterOptions, find('#meters-help'), 'Choose at least one time signature.');
 
 find('#instruments').append(...Object.entries(INSTRUMENTS).map(([value, name]) => {
   const {box, label} = choice('radio', value, name);
@@ -117,7 +128,7 @@ const techniqueRows = [
   ...techniqueBoxes('left', ACCOMPANIMENTS),
   ...techniqueBoxes('both', NOTES),
 ];
-const getInstrument = () => fields.instrument.value as Instrument;
+const getInstrument = () => document.body.dataset.instrument as Instrument;
 
 function setInstrument(instrument: Instrument) {
   fields.instrument.value = instrument;
@@ -144,23 +155,36 @@ function getFocus(): Focus {
 const getGrade = () => Number(fields.grade.value);
 const getLevel = () => LEVELS[getInstrument()][getGrade()];
 
+/** The player changed what the level brings. The left-hand choice does not count. */
+let isMix = false;
+
 function setFocus({techniques, moves, reach, texture, neck}: Focus) {
   for (const {box, technique} of techniqueRows) box.checked = techniques.includes(technique);
   fields.moves.value = `${moves}`;
   fields.reach.value = `${reach}`;
   if (getInstrument() === 'piano') fields.texture.value = texture;
   else fields.neck.value = `${neck}`;
-  const text = describe(getFocus(), getGrade(), getInstrument());
+  fields.moves.closest('label')!.hidden = neck === 1;
+  const focus = getFocus();
+  const level = getLevel();
+  isMix = !matchesLevel(focus, level);
+  for (const button of document.querySelectorAll('.reset')) button.textContent = `Reset to ${level.name}`;
+  resetLevel.hidden = isLevelDefault(focus, level);
+  const tooHard = harderKeys(keys.get(), getGrade(), getInstrument());
+  const warning = tooHard.length ? ` Harder than this level: ${listKeys(tooHard)}.` : '';
+  const text = describe(focus, getGrade(), getInstrument()) + warning;
   // Screen readers read this line again on every write.
   if (summary.textContent !== text) summary.textContent = text;
   const tucked = techniques.filter(t => !COMMON.includes(t) && (texture === 'patterns' || !(t in ACCOMPANIMENTS)));
   find('summary').textContent = tucked.length ? `More options (${tucked.length} on)` : 'More options';
 }
 
-function isLevelDefault({techniques, moves, reach, texture, neck}: Focus, level: Grade): boolean {
-  return texture === 'patterns' && moves === level.moves && reach === level.reach && neck === level.neck
+function matchesLevel({techniques, moves, reach, neck}: Focus, level: Grade): boolean {
+  return moves === level.moves && reach === level.reach && neck === level.neck
     && techniques.length === level.techniques.length && techniques.every(t => level.techniques.includes(t));
 }
+
+const isLevelDefault = (focus: Focus, level: Grade) => focus.texture === 'patterns' && matchesLevel(focus, level);
 
 const DEFAULTS = {grade: '2', bars: '8'};
 const isInstrument = (name: string | null): name is Instrument => Object.hasOwn(INSTRUMENTS, name ?? '');
@@ -169,12 +193,13 @@ const isInstrument = (name: string | null): name is Instrument => Object.hasOwn(
 function remember(hash: string) {
   try {
     localStorage.setItem('last-piece', hash);
+    localStorage.setItem(`last-piece-${getInstrument()}`, hash);
   } catch {}
 }
 
-function recall(): string {
+function recall(name = 'last-piece'): string {
   try {
-    return localStorage.getItem('last-piece') ?? '';
+    return localStorage.getItem(name) ?? '';
   } catch {
     return '';
   }
@@ -198,17 +223,20 @@ function pieceAddress(): string {
   return `${params}`;
 }
 
+/** Counts the setup steps in the browser history, so Cancel can go back past all of them. */
 function goToStep(step: number) {
   const params = new URLSearchParams(pieceAddress());
   params.set('setup', `${step}`);
-  location.hash = `${params}`;
+  const depth = openStep() ? history.state?.depth && history.state.depth + 1 : 1;
+  history.pushState({depth}, '', `#${params}`);
+  show();
 }
 
 type Address = Settings & Focus & {instrument: Instrument; fingers: boolean; keys: string[]; meters: string[]};
 
 /** The address holds the whole piece, so Back, reload and shared links all work. */
-function readAddress(): Address {
-  const params = new URLSearchParams(pieceAddress() || recall().slice(1));
+function readAddress(source = pieceAddress() || recall().slice(1)): Address {
+  const params = new URLSearchParams(source);
   const read = (name: keyof typeof DEFAULTS) => {
     const value = params.get(name);
     const isKnown = [...fields[name].options].some(o => o.value === value);
@@ -294,13 +322,9 @@ function fillForms(): Address {
   for (const list of [meters, quickMeters]) list.set(settings.meters);
   quick.fingers.checked = settings.fingers;
   setFocus(settings);
-  nameReset();
+  drafts = {};
   return settings;
 }
-
-const nameReset = () => {
-  reset.textContent = `Reset to ${GRADES[getGrade()].name}`;
-};
 
 const MOVES: Record<number, string> = {
   0: 'Each hand stays in one position.',
@@ -317,11 +341,18 @@ function describeNeck({moves, neck = 1}: Focus): string {
   return `The hand changes position every ${moves === 1 ? 'bar' : `${moves} bars`}, up to the ${ORDINALS[neck]}.`;
 }
 
+function listKeys(ids: string[]): string {
+  return ['major', 'minor'].flatMap(mode => {
+    const tonics = ids.map(id => KEYS[id].name.split(' ')).filter(name => name[1] === mode).map(name => name[0]);
+    return tonics.length ? `${new Intl.ListFormat('en-GB').format(tonics)} ${mode}` : [];
+  }).join(', ');
+}
+
 function describe(focus: Focus, grade: number, instrument: Instrument): string {
   const level = LEVELS[instrument][grade];
   const {name, summary, newKeys} = level;
   if (isLevelDefault(focus, level)) {
-    return newKeys ? `${summary} New keys at this level: ${newKeys}.` : summary;
+    return newKeys.length ? `${summary} New keys at this level: ${listKeys(newKeys)}.` : summary;
   }
   const names = focus.techniques.filter(t => !(t in ACCOMPANIMENTS)).map(t => nameOf(t, instrument).toLowerCase());
   const list = new Intl.ListFormat('en').format(names);
@@ -359,7 +390,8 @@ function show() {
   if (isSettingUp) {
     // The address has the last piece, so a refill here would undo the choices from other steps.
     if (changesScreen) fillForms();
-    showStep(step);
+    if (step > 1 && !setup.checkValidity()) goToStep(1);
+    else showStep(step);
     return;
   }
   const settings = fillForms();
@@ -373,7 +405,10 @@ function show() {
   const unused = misfits(settings.techniques, settings.meter).map(t => TECHNIQUES[t].toLowerCase());
   about.textContent = describe(settings, settings.grade, settings.instrument);
   if (unused.length) about.append(` Not possible in ${settings.meter}: ${unused.join(', ')}.`);
-  draw(generate(settings), settings);
+  const piece = generate(settings);
+  const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
+  if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
+  draw(piece, settings);
 }
 
 let drawnAt = {width: 0, height: 0};
@@ -382,14 +417,20 @@ function draw(piece: Piece, settings: Address) {
   drawnAt = {width: innerWidth, height: innerHeight};
   const below = parseFloat(getComputedStyle(card).paddingBottom)
     + parseFloat(getComputedStyle(card.parentElement!).paddingBottom);
-  const room = innerHeight - (sheet.getBoundingClientRect().top + scrollY) - below;
+  const getRoom = () => innerHeight - (sheet.getBoundingClientRect().top + scrollY) - below - foot.offsetHeight;
+  marks.hidden = piece.instrument !== 'guitar' || !settings.fingers;
+  pager.hidden = true;
+  pages = [];
+  sheet.style.minHeight = '';
+  const room = getRoom();
   const width = sheet.clientWidth;
   const {barsPerLine, scale} = fitSheet(piece, width, room);
   const abc = toAbc(piece, settings.key, settings.meter, {barsPerLine, fingers: settings.fingers});
-  const render = (size: number) => {
+  const render = (size: number, oneSvgPerLine = false) => {
     const side = 4;
     const options = {
       responsive: 'resize',
+      oneSvgPerLine,
       staffwidth: width / size - side * 2,
       paddingtop: 3, paddingbottom: 0, paddingleft: side, paddingright: side,
     } as const;
@@ -398,8 +439,55 @@ function draw(piece: Piece, settings: Address) {
   };
   const height = render(scale);
   // High and low notes make some pieces taller than estimated.
-  if (height > room && height < room * 1.25) render((scale * room) / height);
+  if (height <= room) return;
+  if (height < room * 1.25) {
+    render((scale * room) / height);
+    return;
+  }
+  render(scale, true);
+  pager.hidden = false;
+  const lines = [...sheet.children] as HTMLElement[];
+  const heights = lines.map(line => line.getBoundingClientRect().height);
+  const filled = fillPages(heights, getRoom());
+  // Scrolling beats a page turn every bar or two, which is all that a phone has room for.
+  if (filled[0].length < 2 || filled[0].length * barsPerLine < 4) {
+    pager.hidden = true;
+    return;
+  }
+  pages = filled.map(page => page.map(i => lines[i]));
+  sheet.style.minHeight = `${Math.max(...pages.map(page => sum(page.map(line => line.offsetHeight))))}px`;
+  openPage(0);
 }
+
+let pages: HTMLElement[][] = [];
+let page = 0;
+
+function openPage(index: number) {
+  if (!pages[index]) return;
+  page = index;
+  pages.forEach((lines, i) => lines.forEach(line => (line.hidden = i !== page)));
+  find('#page').textContent = `Page ${page + 1} of ${pages.length}`;
+  find('#page-back').ariaDisabled = `${page === 0}`;
+  find('#page-on').ariaDisabled = `${page === pages.length - 1}`;
+}
+
+find('#page-back').addEventListener('click', () => openPage(page - 1));
+find('#page-on').addEventListener('click', () => openPage(page + 1));
+sheet.addEventListener('click', event => {
+  const {left, width} = sheet.getBoundingClientRect();
+  openPage(page + (event.clientX < left + width / 3 ? -1 : 1));
+});
+
+// Page-turn pedals send these keys.
+const TURNS: Record<string, number> = {ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1};
+
+addEventListener('keydown', event => {
+  const turn = TURNS[event.key];
+  const isBusy = (event.target as HTMLElement).closest?.('select, input, [popover]');
+  if (!turn || practice.hidden || !pages.length || isBusy || event.ctrlKey || event.metaKey || event.altKey) return;
+  event.preventDefault();
+  openPage(page + turn);
+});
 
 /** Phone browsers change height as their toolbars hide. Redrawing then would move the music during play. */
 function redrawIfResized() {
@@ -418,14 +506,37 @@ setup.addEventListener('submit', event => {
   if (openStep() < steps.length) goToStep(openStep() + 1);
   else newPiece();
 });
-stepButtons.forEach((button, i) => button.addEventListener('click', () => goToStep(i + 1)));
+stepButtons.forEach((button, i) => button.addEventListener('click', () => {
+  if (setup.reportValidity()) goToStep(i + 1);
+}));
 find('#previous').addEventListener('click', () => goToStep(openStep() - 1));
-find('#start-now').addEventListener('click', newPiece);
+find('#start-now').addEventListener('click', () => {
+  if (setup.reportValidity()) newPiece();
+});
 
-/** A new level brings its own techniques. The left-hand choice stays. */
-const useLevel = () => setFocus({...getLevel(), texture: fields.texture.value as Texture});
+/** A new level brings its own techniques, unless the player has made a mix. The left-hand choice stays. */
+function useLevel() {
+  setFocus(isMix ? getFocus() : {...getLevel(), texture: fields.texture.value as Texture});
+}
+
+/** Setup choices for the instrument that is not selected. */
+let drafts: Partial<Record<Instrument, string>> = {};
+
+function changeInstrument(instrument: Instrument) {
+  drafts[getInstrument()] = address({key: 'C', meter: '4/4', seed: 0});
+  setInstrument(instrument);
+  const saved = drafts[instrument] ?? recall(`last-piece-${instrument}`);
+  if (!saved) {
+    setFocus({...getLevel(), texture: 'patterns'});
+    return;
+  }
+  const settings = readAddress(saved.slice(1));
+  fields.grade.value = `${settings.grade}`;
+  setFocus(settings);
+}
 
 toolbar.addEventListener('change', event => {
+  if (!quickKeys.get().length || !quickMeters.get().length) return;
   fields.grade.value = quick.grade.value;
   fields.bars.value = quick.bars.value;
   keys.set(quickKeys.get());
@@ -439,24 +550,47 @@ toolbar.addEventListener('change', event => {
 });
 
 setup.addEventListener('change', event => {
-  const isInstrumentChange = (event.target as HTMLInputElement).name === 'instrument';
-  if (isInstrumentChange) setInstrument(getInstrument());
-  if (isInstrumentChange || event.target === fields.grade) useLevel();
+  if ((event.target as HTMLInputElement).name === 'instrument') changeInstrument(fields.instrument.value as Instrument);
+  else if (event.target === fields.grade) useLevel();
   else setFocus(getFocus());
-  nameReset();
 });
+for (const [quickList, list] of [[quickKeys, keys], [quickMeters, meters]] as const) {
+  quickList.popover.addEventListener('toggle', () => {
+    if (!quickList.get().length) quickList.set(list.get());
+  });
+}
 find('#clear').addEventListener('click', () => {
   setFocus({...getFocus(), techniques: []});
 });
-reset.addEventListener('click', useLevel);
+for (const button of document.querySelectorAll('.reset')) {
+  button.addEventListener('click', () => {
+    setFocus({...getLevel(), texture: 'patterns'});
+    if (button === resetLevel) fields.grade.focus();
+  });
+}
 
 find('details').addEventListener('toggle', event => {
   const details = event.target as HTMLDetailsElement;
   if (details.open) details.scrollIntoView({block: 'nearest'});
 });
 
+const info = find('#info');
+info.addEventListener('pointerenter', event => {
+  if (event.pointerType === 'mouse') about.showPopover();
+});
+info.addEventListener('pointerleave', event => {
+  if (event.pointerType === 'mouse') about.hidePopover();
+});
+// A mouse has already opened the text, so its click must not close it.
+info.addEventListener('click', event => {
+  if ((event as PointerEvent).pointerType === 'mouse') event.preventDefault();
+});
+
 find('#open-setup').addEventListener('click', () => goToStep(1));
-cancel.addEventListener('click', () => location.replace('#' + pieceAddress()));
+cancel.addEventListener('click', () => {
+  if (history.state?.depth) history.go(-history.state.depth);
+  else location.replace('#' + pieceAddress());
+});
 
 addEventListener('hashchange', show);
 addEventListener('resize', () => requestAnimationFrame(redrawIfResized));

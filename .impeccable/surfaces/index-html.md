@@ -22,8 +22,9 @@ related_targets: ["src/main.ts","src/style.css"]
 - **STORY:** The player sees the key and time, reads the music, and presses New piece. The level says in years what it
   means.
 - **FIRST VIEWPORT:** Header row with name, level, key, time, bars, finger numbers and New piece on the right. Below it
-  the key and time as the heading with the level summary and the Practice setup button, then the sheet across the full width. On narrow screens New
-  piece sits in a bar fixed to the bottom.
+  the key and time as the heading, an info icon that opens the level summary, and the Practice setup button. Then the
+  sheet across the full width. On narrow screens New piece sits in a bar fixed to the bottom.
+- **PAGES:** A piece that does not fit gets Previous page and Next page under the music. A tap on the music turns too.
 - **SETUP SCREEN:** The first visit opens here. Three steps, as the owner asked: instrument, key and time, then level
   (with left hand for piano, or neck for guitar), then techniques with More options. The step names are buttons. Next or Start, Back and Start now stay at the bottom.
 - **FORM:** The category standard, chosen by the owner over the dealt directions. seed:9d0087832fecb8da

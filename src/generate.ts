@@ -31,6 +31,8 @@ export interface Bar {
 }
 
 export interface Piece {
+  /** Chosen techniques that this piece had no room for. */
+  missing: Technique[];
   instrument: Instrument;
   key: Key;
   meter: Meter;
@@ -209,8 +211,13 @@ export function generate(settings: Settings): Piece {
     if (!best || composer.used.size > best.used.size) best = composer;
     if (wanted.every(t => best!.used.has(t))) break;
   }
-  if (techniques.includes('bass')) best!.addBass();
-  return {instrument, key, meter, bars: best!.bars};
+  const {bars, used} = best!;
+  const missing: Technique[] = wanted.filter(t => !used.has(t));
+  if (techniques.includes('bass')) {
+    best!.addBass();
+    if (!bars.some(b => b.left.some(e => e.notes.length))) missing.push('bass');
+  }
+  return {instrument, key, meter, bars, missing};
 }
 
 type Voice = 'main' | 'bass';

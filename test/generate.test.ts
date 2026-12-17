@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {finger, fingering, fitSheet, splitLength, toAbc} from '../src/abc.ts';
+import {fillPages, finger, fingering, fitSheet, splitLength, toAbc} from '../src/abc.ts';
 import {BAR_COUNTS, generate, misfits, type Event, type Piece} from '../src/generate.ts';
 import {
-  ACCOMPANIMENTS, GRADES, LEVELS, playable, TECHNIQUES, type Accompaniment, type Technique,
+  ACCOMPANIMENTS, GRADES, harderKeys, LEVELS, playable, TECHNIQUES, type Accompaniment, type Technique,
 } from '../src/grades.ts';
 import {fretFingers, NECK, place} from '../src/guitar.ts';
 import {Random} from '../src/random.ts';
@@ -313,7 +313,8 @@ test('notation: pitches, accidentals, ties, rests and fingers', () => {
     right: [note(0, 12, 28), note(12, 12, 31), note(24, 12, 31, -1), note(36, 12, 31, -1)],
     left: [],
   };
-  const abc = toAbc({key: KEYS.G, meter: METERS['4/4'], bars: [bar]}, 'G', '4/4', {barsPerLine: 4, fingers: true});
+  const piece = {instrument: 'piano' as const, key: KEYS.G, meter: METERS['4/4'], bars: [bar], missing: []};
+  const abc = toAbc(piece, 'G', '4/4', {barsPerLine: 4, fingers: true});
   assert.match(abc, /\[V:RH\] !1!C4 F4 =F4 F4\|\]/);
   assert.match(abc, /\[V:LH\]z16\|\]/);
   assert.equal(finger(17, [17, 21], 'left'), 5);
@@ -429,8 +430,30 @@ test('guitar notation: one staff, neck positions and fretting fingers', () => {
   const position = [32, 46, 1] as const;
   const note = (step: number) => [{t: 0, dur: 48, notes: [{step, alt: 0}], position}];
   const bar = {chords: [], right: note(39), left: note(28)};
-  const both = toAbc({instrument: 'guitar', key: KEYS.C, meter: METERS['4/4'], bars: [bar]}, 'C', '4/4', {
+  const both = toAbc({instrument: 'guitar', key: KEYS.C, meter: METERS['4/4'], bars: [bar], missing: []}, 'C', '4/4', {
     barsPerLine: 1, fingers: true,
   });
   assert.match(both, /"\^I"!4!/);
+});
+
+test('long pieces fill pages without losing or splitting a line', () => {
+  assert.deepEqual(fillPages([100, 100, 100, 100, 100], 250), [[0, 1], [2, 3], [4]]);
+  assert.deepEqual(fillPages([100, 160, 90], 250), [[0], [1, 2]]);
+  assert.deepEqual(fillPages([300, 100], 250), [[0], [1]]);
+});
+
+test('keys above the level are reported', () => {
+  assert.deepEqual(harderKeys(['C', 'D', 'F#'], 2, 'piano'), ['F#']);
+  assert.deepEqual(harderKeys(['C', 'D', 'F#'], 2, 'guitar'), ['D', 'F#']);
+  for (const level of LEVELS.piano.concat(LEVELS.guitar)) for (const key of level.newKeys) assert.ok(KEYS[key], key);
+});
+
+test('a piece names the chosen techniques it lacks', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const instrument = seed % 2 ? 'guitar' as const : 'piano' as const;
+    const piece = generate({instrument, grade: 8, key: 'G', meter: '4/4', bars: 8, seed});
+    const melody = piece.bars.flatMap(b => b.right);
+    assert.equal(piece.missing.includes('ties'), !melody.some(e => e.tie), `ties, seed ${seed}`);
+    assert.equal(piece.missing.includes('threes'), !melody.some(e => e.notes.length === 3), `threes, seed ${seed}`);
+  }
 });

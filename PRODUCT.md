@@ -34,8 +34,10 @@ Every piece is planned from hand positions first and written to the published si
 - Settings: instrument, level (Initial to Grade 8), one or more keys, one or more time signatures, 8 to 32 bars,
   finger numbers on or off. With several keys or times selected, each new piece picks one of each at random.
 - Each level shows an estimate of years of experience and a plain summary. The estimates are ours, not from ABRSM.
-- The app opens on a three-step setup that shows the last choices. One press on Start now skips it. Nothing else is
-  stored.
+- The app opens on a three-step setup that shows the last choices. One press on Start now skips it. It also keeps
+  the last choices for each instrument. Nothing else is stored.
+- Long pieces are split into pages that one tap, the arrow keys or a pedal can turn. On a phone they scroll.
+- A changed level is the player's own mix. It survives a new level, and each instrument keeps its own.
 - The address holds the settings and the piece, so Back, reload and shared links work.
 - Client-side only, served as static files from Docker. The notation is drawn by abcjs.
 - No sound playback, accounts or saved history.

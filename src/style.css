@@ -291,6 +291,10 @@ section p {
   color: var(--quiet);
 }
 
+section:has(:invalid) p {
+  color: #b91c1c;
+}
+
 small {
   font-size: 14px;
   color: var(--quiet);
@@ -480,7 +484,7 @@ main {
   display: grid;
   grid-template-columns: auto 1fr auto;
   align-items: center;
-  gap: 2px 20px;
+  gap: 2px 4px;
   margin-bottom: 12px;
 }
 
@@ -501,9 +505,45 @@ h1 {
   grid-column: 3;
 }
 
-#about {
-  margin: 0;
+#info {
+  justify-self: start;
+}
+
+#info button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   color: var(--quiet);
+  background: none;
+  border: 0;
+  anchor-name: --info;
+}
+
+#info button:hover,
+#info:has(:popover-open) button {
+  color: var(--blue);
+}
+
+#about {
+  width: min(400px, 100vw - 2 * var(--gutter));
+  padding: 14px 16px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(17 24 39 / 18%);
+}
+
+/* No gap, so the pointer can move from the icon onto the text. */
+@supports (position-area: bottom) {
+  #about {
+    position-anchor: --info;
+    position-area: bottom span-right;
+    position-try-fallbacks: bottom span-all;
+    margin: 0;
+  }
 }
 
 .card {
@@ -511,6 +551,49 @@ h1 {
   background: var(--surface);
   border-radius: 12px;
   box-shadow: 0 1px 3px rgb(17 24 39 / 14%);
+}
+
+#foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 24px;
+}
+
+#foot > * {
+  margin: 0;
+  padding-top: 16px;
+}
+
+#marks {
+  color: var(--quiet);
+}
+
+#pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+#pager [aria-disabled='true'] {
+  color: var(--quiet);
+  background: var(--page);
+  border-color: var(--line);
+  cursor: default;
+}
+
+#page {
+  white-space: nowrap;
+}
+
+/* The drawing library sets inline-block, which leaves a gap under each line of music. */
+#sheet svg {
+  display: block !important;
+}
+
+#reset-level {
+  margin-top: 12px;
 }
 
 /* Lifts finger numbers clear of notes above the staff. */
@@ -571,10 +654,6 @@ h1 {
 
   .heading {
     margin-bottom: 10px;
-  }
-
-  #about {
-    grid-column: 1 / -1;
   }
 
   .card {
@@ -661,6 +740,15 @@ h1 {
 
   .moves {
     float: none;
+  }
+
+  #pager {
+    gap: 8px;
+  }
+
+  #pager button {
+    padding: 0 9px;
+    font-size: 15px;
   }
 
   #steps {

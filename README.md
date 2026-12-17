@@ -32,6 +32,12 @@ Press "Practice setup" above the music to change them.
 Open "More options" for every technique. A level is a starting point. You can select any rhythm, chord or
 left-hand pattern, and set how often the hands move. A piece uses only the techniques you select.
 
+If you change what a level brings, the app calls it your mix. A new level keeps your mix, and each instrument has its
+own. "Reset" goes back to the standard level.
+
+A piece that is too long for the screen is split into pages. Tap the music to turn the page, or tap its left side to go
+back. The arrow keys, Page Up and Page Down also work, so most page-turn pedals do too. On a phone the music scrolls.
+
 ### Piano
 
 "Left hand" changes the whole left-hand part:
@@ -42,7 +48,7 @@ left-hand pattern, and set how often the hands move. A piece uses only the techn
   The left hand covers an octave. Higher levels add offbeat rhythms and new shapes of the same chord.
   From Grade 7, a hand that covers an octave also gets four-note chords.
 
-A new level keeps this choice and resets the rest.
+A new level keeps this choice.
 
 ### Guitar
 
@@ -55,7 +61,8 @@ The app does not write tablature, harmonics, slurs or barre chords.
 
 ### Both
 
-With many techniques selected, a short piece may not have room for all of them.
+With many techniques selected, a short piece may not have room for all of them. The info icon beside
+the title names the ones that are missing.
 The level still sets how busy the music is.
 
 Edit `src/grades.ts` to change what a level contains.
