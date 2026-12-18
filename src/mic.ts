@@ -1,3 +1,5 @@
+import {audioContext} from './audio.ts';
+
 export interface Mic {
   /** Id of the sound input in use. */
   id: string;
@@ -10,7 +12,7 @@ export interface Mic {
 /** Opens a sound input. `onLost` runs when the input disappears, for example when its cable comes out. */
 export async function openMic(id: string | null, onLost: () => void): Promise<Mic> {
   // Made before the first wait, while the click still counts, so that Safari lets it start.
-  const context = new AudioContext({latencyHint: 'interactive'});
+  const context = audioContext();
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       ...(id && {deviceId: {ideal: id}}),
@@ -21,25 +23,20 @@ export async function openMic(id: string | null, onLost: () => void): Promise<Mi
       // An audio interface puts each of its inputs on a channel. The analyser mixes both.
       channelCount: {ideal: 2},
     },
-  }).catch(error => {
-    void context.close();
-    throw error;
   });
   const [track] = stream.getAudioTracks();
   const analyser = new AnalyserNode(context);
+  let source: MediaStreamAudioSourceNode | undefined;
   try {
-    context.createMediaStreamSource(stream).connect(analyser);
+    source = context.createMediaStreamSource(stream);
+    source.connect(analyser);
     await context.resume();
   } catch (error) {
     track.stop();
-    void context.close();
+    source?.disconnect();
     throw error;
   }
   track.addEventListener('ended', onLost);
-  // Phones can pause the sound, for example during a call.
-  context.addEventListener('statechange', () => {
-    if (context.state === 'suspended') void context.resume();
-  });
   return {
     id: track.getSettings().deviceId ?? '',
     rate: context.sampleRate,
@@ -48,10 +45,11 @@ export async function openMic(id: string | null, onLost: () => void): Promise<Mi
       analyser.getFloatTimeDomainData(sound);
       return context.currentTime;
     },
+    // The clock stays, since the clicks run on it too.
     close() {
       track.removeEventListener('ended', onLost);
       track.stop();
-      void context.close();
+      source.disconnect();
     },
   };
 }

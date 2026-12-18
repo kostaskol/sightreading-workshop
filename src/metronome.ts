@@ -1,3 +1,4 @@
+import {audioContext} from './audio.ts';
 import {QUARTER, type Meter} from './theory.ts';
 
 /** Common metronome markings, in quarter notes per minute. */
@@ -12,12 +13,18 @@ export const clickGaps = ({beats}: Meter, tempo: number) => beats.map(ticks => (
 /** How far ahead the clicks go to the audio clock. Timers in a busy page can run late by this much. */
 const AHEAD = 0.1;
 
+export interface Run {
+  /** Clicks only during the count-in, and goes on counting the beats without a sound. It can change at any time */
+  isQuiet?: boolean;
+  /** Stops after this many clicks, the count-in included */
+  clicks?: number;
+}
+
 /**
  * Clicks on every beat, louder on the first beat of the bar. The first bar is a count-in.
  * `onBeat` runs as each click sounds.
  */
 export class Metronome {
-  private context?: AudioContext;
   private noise?: AudioBuffer;
   private timer = 0;
   private run = 0;
@@ -32,23 +39,32 @@ export class Metronome {
   }
 
   isOn = false;
+  isQuiet = false;
+  private left = Infinity;
 
-  start(gaps: number[]) {
+  /**
+   * Starts with a count-in
+   * @returns the time of the first click on the audio clock, or null when another start or a stop came first
+   */
+  async start(gaps: number[], {isQuiet = false, clicks = Infinity}: Run = {}): Promise<number | null> {
     this.stop();
     this.isOn = true;
-    const context = (this.context ??= new AudioContext({latencyHint: 'interactive'}));
+    this.isQuiet = isQuiet;
+    this.left = clicks;
+    const context = audioContext();
     this.noise ??= makeNoise(context);
     this.gaps = gaps;
     this.beat = 0;
     this.isCountIn = true;
     const run = this.run;
     // The audio clock jumps forward once the sound starts.
-    void context.resume().then(() => {
-      if (run !== this.run) return;
-      this.next = context.currentTime + 0.1;
-      this.timer = setInterval(() => this.schedule(), 25);
-      this.schedule();
-    });
+    await context.resume();
+    if (run !== this.run) return null;
+    this.next = context.currentTime + 0.1;
+    const first = this.next;
+    this.timer = setInterval(() => this.schedule(), 25);
+    this.schedule();
+    return first;
   }
 
   /** Changes the tempo from the next click, without a new count-in. */
@@ -64,10 +80,14 @@ export class Metronome {
   }
 
   private schedule() {
-    const context = this.context!;
+    const context = audioContext();
     while (this.next < context.currentTime + AHEAD) {
+      if (this.left-- <= 0) {
+        this.stop();
+        return;
+      }
       const {beat, isCountIn, run} = this;
-      this.click(this.next, beat === 0);
+      if (isCountIn || !this.isQuiet) this.click(this.next, beat === 0);
       setTimeout(() => run === this.run && this.onBeat(beat, isCountIn), (this.next - context.currentTime) * 1000);
       this.next += this.gaps[beat];
       this.beat = (beat + 1) % this.gaps.length;
@@ -77,7 +97,7 @@ export class Metronome {
 
   // Noise has no pitch, so a microphone that listens to the player does not hear the clicks as notes.
   private click(time: number, isAccent: boolean) {
-    const context = this.context!;
+    const context = audioContext();
     const source = new AudioBufferSourceNode(context, {buffer: this.noise});
     const filter = new BiquadFilterNode(context, {type: 'bandpass', frequency: isAccent ? 3000 : 1800, Q: 0.8});
     const gain = new GainNode(context, {gain: isAccent ? 1 : 0.55});
