@@ -1,2 +1,24 @@
+# Dependencies and build output
 node_modules
 dist
+*.tsbuildinfo
+coverage
+
+# Logs
+*.log
+npm-debug.log*
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Files that the Claude desktop app saves into the folder
+Claude outputs/
