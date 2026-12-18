@@ -59,25 +59,34 @@ moves. The number under it is the finger: 0 is an open string and 1 is the index
 Notes that sound together always have a string each and fit under one hand.
 The app does not write tablature, harmonics, slurs or barre chords.
 
+### Both
+
 #### Listen to me
 
-Press "Listen to me" and play. The app waits for the blue note and goes on when you play it. A note turns green if you
-get it right the first time, and red if you play another note first. Pages turn by themselves.
+Press "Listen to me" and play. The app waits for the blue notes and goes on when you play them. Notes turn green if
+you get them right the first time, and red if you play another note first. Pages turn by themselves.
 
-- It works for melodies, so for the standard levels up to Grade 3. Pieces with bass notes or chords are too hard to
-  check for now.
-- It checks the pitch and the octave. It does not check the rhythm, the string or the finger.
-- It is least sure about the lowest notes, on the two thickest strings, and about notes faster than about 4 a second.
+- It works on piano and guitar, for single notes and for notes that sound together. Both hands on piano count as one
+  step when their notes start together.
+- You can play the notes of a chord together or one after another. The app waits until it has heard all of them.
+- It checks the pitch and the octave. It does not check the rhythm, the hand, the string or the finger.
+- It cannot check a note on its own when the note sits on an overtone of a lower note of the same step, such as
+  its octave or the fifth above that. That note passes with the lower one, and a wrong note there passes too.
+- A note that still rings from the last 3 seconds passes in a chord without being played again.
+- A step that you play again while all its notes still ring passes when only part of it sounds.
+- It is least sure about the lowest notes and about notes faster than about 4 a second.
+- If the app does not go on, let the notes fade and play the step again.
 - Opening Practice setup turns listening off.
-- Pick your microphone or audio interface in the list above the music. Use a clean guitar sound, without distortion.
+- Pick your microphone or audio interface in the list above the music. Steady room noise, such as a fan, is
+  measured and ignored. On guitar, use a clean sound, without distortion.
 - Browsers allow the microphone only on `localhost` or `https` addresses.
 - The sound stays in the browser. It is not recorded or sent.
 
 [pitchy](https://github.com/ianprime0509/pitchy) and [fft.js](https://github.com/indutny/fft.js) do the sound analysis.
-`src/ear.ts` finds each note that you play, also while other strings still ring. `src/follow.ts` compares it with the
+`src/ear.ts` finds the notes that you play, also while other notes still ring. `src/follow.ts` compares them with the
 music.
 
-### Both
+#### Techniques
 
 With many techniques selected, a short piece may not have room for all of them. The info icon beside
 the title names the ones that are missing.

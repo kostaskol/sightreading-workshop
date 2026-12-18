@@ -17,22 +17,19 @@ const PATIENCE = 6;
 /** Loudness of a guitar that is barely heard. */
 const FAINT = 0.0015;
 
-const READY = 'Play the blue note.';
-const TOO_HARD = 'Listening works for one note at a time, and this piece has notes that sound together. '
-  + 'Choose Grade 3 or lower, or turn off chords and bass notes in Practice setup.';
 
 /** The music on the page, as the coach needs it. */
 export interface Sheet {
-  /** Sounding pitches in order. null when the piece is more than a melody. */
-  melody: number[] | null;
-  /** What to color for each pitch. */
+  /** Sounding pitches of the notes that start together, in order */
+  steps: number[][];
+  /** What to color for each step */
   marks: Element[][];
   useFlats: boolean;
   /** Brings a mark into view. */
   reveal(mark: Element): void;
 }
 
-let sheet: Sheet = {melody: null, marks: [], useFlats: false, reveal: () => {}};
+let sheet: Sheet = {steps: [], marks: [], useFlats: false, reveal: () => {}};
 let follower = new Follower([]);
 let mic: Mic | null = null;
 /** Sound time of the latest samples, so that a new attempt ignores notes that still ring. */
@@ -48,7 +45,7 @@ function say(message: string, isWrong = false, isAgain = false) {
 }
 
 function paint() {
-  const isShown = isOn() && sheet.melody !== null;
+  const isShown = isOn();
   sheet.marks.forEach((elements, i) => {
     const isDone = i < follower.at;
     for (const {classList} of elements) {
@@ -61,22 +58,23 @@ function paint() {
 
 const isOn = () => !strip.hidden;
 
+const ready = () => (follower.notes[follower.at]?.length > 1 ? 'Play the blue notes.' : 'Play the blue note.');
+
 function restart() {
-  follower = new Follower(sheet.melody ?? [], now);
-  again.hidden = !sheet.melody;
-  if (mic) say(sheet.melody ? READY : TOO_HARD);
+  follower = new Follower(sheet.steps, now);
+  if (mic) say(ready());
   paint();
   revealNext();
 }
 
 function revealNext() {
   const mark = sheet.marks[follower.at]?.[0];
-  if (isOn() && sheet.melody && mark) sheet.reveal(mark);
+  if (isOn() && mark) sheet.reveal(mark);
 }
 
 /** Shows a new piece, or the same piece drawn again. */
 export function showSheet(next: Sheet) {
-  const isSame = String(next.melody) === String(sheet.melody);
+  const isSame = JSON.stringify(next.steps) === JSON.stringify(sheet.steps);
   sheet = next;
   if (!isSame) {
     restart();
@@ -94,16 +92,16 @@ function react({pluck}: Heard, time: number) {
   if (!verdict) return;
   const {at, notes, missed} = follower;
   if (!verdict.isRight) {
-    const gap = verdict.pitch - notes[at];
+    const gap = verdict.pitch - notes[at][0];
     const name = (sheet.useFlats ? FLATS : SHARPS)[verdict.pitch % 12];
-    const message = gap % 12 ? `You played ${name}. Try again.`
+    const message = gap % 12 || notes[at].length > 1 ? `You played ${name}. Try again.`
       : `Right name, wrong octave. Play the ${gap > 0 ? 'lower' : 'higher'} ${name}.`;
     say(message, true, true);
   } else if (at < notes.length) {
-    say(READY);
+    say(ready());
     revealNext();
   } else {
-    say(`Finished. ${notes.length - missed.size} of ${notes.length} notes right the first time.`);
+    say(`Finished. ${notes.length - missed.size} of ${notes.length} right the first time.`);
   }
   paint();
 }
@@ -125,10 +123,10 @@ function listen(open: Mic) {
     bar.style.scale = `${Math.max(0, Math.min(1, 1 + Math.log10(heard.level + 1e-9) / 3))} 1`;
     if (heard.level > FAINT) lastSound = time;
     lastSound ??= time;
-    if (time - lastSound > PATIENCE && text.textContent === READY) {
+    if (time - lastSound > PATIENCE && text.textContent?.startsWith('Play the blue')) {
       say('No sound yet. Check the input and turn up its volume.');
     } else if (heard.level > FAINT && text.textContent?.startsWith('No sound')) {
-      say(READY);
+      say(ready());
     }
     react(heard, time);
   };
@@ -195,7 +193,7 @@ async function start(id = recallInput(), isSwitch = false) {
     }
     mic = open;
     if (id) rememberInput(id);
-    if (isSwitch) say(sheet.melody ? READY : TOO_HARD);
+    if (isSwitch) say(ready());
     else restart();
     listen(open);
     await fillInputs(open.id, mine);

@@ -1,7 +1,7 @@
 import abcjs, {type AbsoluteElement, type TuneObject, type VoiceItemNote} from 'abcjs';
 import {fillPages, fitSheet, toAbc} from './abc.ts';
 import {initCoach, showSheet, stopCoach} from './coach.ts';
-import {melodyOf} from './follow.ts';
+import {stepsOf, type Step} from './follow.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
   ACCOMPANIMENTS, CHORDS, COMMON, GRADES, harderKeys, INSTRUMENTS, LEVELS, nameOf, NOTES, playable, RHYTHMS,
@@ -411,7 +411,6 @@ function show() {
   const piece = generate(settings);
   const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
   if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
-  if (piece.instrument !== 'guitar') stopCoach();
   draw(piece, settings);
 }
 
@@ -421,24 +420,32 @@ let tune: TuneObject;
 
 function draw(piece: Piece, settings: Address) {
   lay(piece, settings);
+  const steps = stepsOf(piece);
   showSheet({
-    melody: piece.instrument === 'guitar' ? melodyOf(piece) : null,
-    marks: playedNotes(tune),
+    steps: steps.map(step => step.pitches),
+    marks: playedNotes(tune, steps),
     useFlats: piece.key.fifths < 0,
     reveal,
   });
 }
 
-/** The drawn shapes of each note in the melody. Tied notes are one note. */
-function playedNotes({lines}: TuneObject): Element[][] {
-  const played: Element[][] = [];
-  for (const item of lines.flatMap(line => line.staff?.[0].voices?.[0] ?? [])) {
-    if (item.el_type !== 'note' || !item.pitches) continue;
-    const shapes = (item as VoiceItemNote & {abselem: AbsoluteElement}).abselem.elemset;
-    if (item.pitches[0].endTie) played.at(-1)?.push(...shapes);
-    else played.push([...shapes]);
+/** The drawn shapes of the notes of each step. Tied notes are one note */
+function playedNotes({lines}: TuneObject, steps: Step[]): Element[][] {
+  const played = {right: [] as Element[][], left: [] as Element[][]};
+  for (const hand of ['right', 'left'] as const) {
+    // The left hand is a second staff on piano and a second voice on guitar
+    const voice = lines.flatMap(({staff}) => {
+      return (hand === 'right' ? staff?.[0].voices?.[0] : staff?.[1]?.voices?.[0] ?? staff?.[0].voices?.[1]) ?? [];
+    });
+    for (const item of voice) {
+      if (item.el_type !== 'note' || !item.pitches) continue;
+      const shapes = (item as VoiceItemNote & {abselem: AbsoluteElement}).abselem.elemset;
+      if (item.pitches[0].endTie) played[hand].at(-1)?.push(...shapes);
+      else played[hand].push([...shapes]);
+    }
   }
-  return played;
+  const next = {right: 0, left: 0};
+  return steps.map(step => step.hands.flatMap(hand => played[hand][next[hand]++] ?? []));
 }
 
 /** Turns to the page of a note, or scrolls to it when there are no pages. */

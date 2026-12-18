@@ -2,8 +2,8 @@ import FFT from 'fft.js';
 import {PitchDetector} from 'pitchy';
 
 /** Lowest and highest MIDI pitch to listen for. */
-const LOWEST = 38;
-const HIGHEST = 84;
+export const LOWEST = 35;
+const HIGHEST = 93;
 /** Sounds below this level are room noise. */
 const SILENCE = 0.0002;
 /** A pluck makes at least this share of the spectrum grow. */
@@ -12,6 +12,13 @@ const ATTACK = 0.22;
 const LOOK_BACK = 0.09;
 /** Seconds in which the memory of a loud sound fades to a third. */
 const FADE = 1.5;
+/** Seconds in which the measure of the room noise rises to a sound that stays, and falls after it stops */
+const NOISE_RISE = 3;
+const NOISE_FALL = 0.2;
+/** How far above its usual strength room noise can jump */
+const NOISE_JUMP = 2;
+/** Seconds in which notes that start one after another are still one chord */
+const TOGETHER = 0.12;
 /** Shortest time between two plucks. */
 const GAP = 0.07;
 /** How much brighter than the sound just before it a snap is. */
@@ -39,6 +46,8 @@ export interface Pluck {
   best: number;
   /** Pitch of the whole sound when it is one clear note. Fractions are out of tune. */
   clear: number | null;
+  /** The partials that grew since just before the pluck, as the latest sound shows them */
+  peaks: Peak[];
 }
 
 export interface Heard {
@@ -47,7 +56,7 @@ export interface Heard {
   pluck: Pluck | null;
 }
 
-interface Peak {
+export interface Peak {
   hz: number;
   /** Growth since just before the pluck. */
   grown: number;
@@ -81,6 +90,8 @@ export class Ear {
   private readonly detector: PitchDetector<Float32Array>;
   private readonly past: Spectrum[] = [];
   private before: Float32Array | null = null;
+  /** Usual strength of each frequency bin in the room noise. Noise that jumps would look like a pluck */
+  private noise: Float32Array | null = null;
   private pluck: Pluck | null = null;
   private began = -Infinity;
   private loudest = 0;
@@ -110,6 +121,11 @@ export class Ear {
     for (const v of recent) sum += v * v;
     const level = Math.sqrt(sum / recent.length);
     const mags = this.spectrum(sound);
+    this.noise ??= mags.slice();
+    for (let k = 0; k < mags.length; k++) {
+      const seconds = mags[k] > this.noise[k] ? NOISE_RISE : NOISE_FALL;
+      this.noise[k] += (mags[k] - this.noise[k]) * (1 - Math.exp(-(time - this.lastTime) / seconds));
+    }
     while (this.past.length > 1 && this.past[1].time <= time - LOOK_BACK) this.past.shift();
     const old = this.past[0]?.mags ?? null;
     this.past.push({time, mags});
@@ -128,11 +144,12 @@ export class Ear {
       if (growth < ATTACK * 0.6) this.isArmed = true;
       if (isSnap || (this.isArmed && growth > ATTACK && isNew)) {
         this.isArmed = false;
-        this.before = old;
+        // The first notes of a chord must still count as new when its last note starts
+        if (time - this.began > TOGETHER) this.before = old;
         this.began = time;
         this.frames = 0;
         const scores = Array<number>(HIGHEST + 1).fill(0);
-        this.pluck = {id: ++this.count, age: 0, growth, snapped: isSnap, scores, best: 0, clear: null};
+        this.pluck = {id: ++this.count, age: 0, growth, snapped: isSnap, scores, best: 0, clear: null, peaks: []};
       }
     }
     const {pluck} = this;
@@ -146,9 +163,10 @@ export class Ear {
       this.frames++;
       const {peaks} = this.peaks(mags, this.before);
       const floor = Math.max(...peaks.map(p => p.grown)) * 0.03;
-      const grown = peaks.filter(p => p.grown > floor);
+      pluck.peaks = peaks.filter(p => p.grown > floor);
       for (let m = LOWEST; m <= HIGHEST; m++) {
-        pluck.scores[m] += (explain(grown, m) - pluck.scores[m]) / Math.min(this.frames, 6);
+        const {share, complete} = explain(pluck.peaks, [m]);
+        pluck.scores[m] += (share * complete[0] ** 0.3 - pluck.scores[m]) / Math.min(this.frames, 6);
         if (pluck.scores[m] > pluck.scores[pluck.best]) pluck.best = m;
       }
     }
@@ -193,7 +211,7 @@ export class Ear {
       if (mags[k] <= mags[k - 1] || mags[k] < mags[k + 1]) continue;
       const was = old ? Math.max(old[k - 1], old[k], old[k + 1]) : 0;
       const [a, b, c] = [mags[k - 1], mags[k], mags[k + 1]].map(m => Math.log(m + 1e-9));
-      const grown = Math.max(0, mags[k] - was * 1.1);
+      const grown = Math.max(0, mags[k] - Math.max(was * 1.1, this.noise![k] * NOISE_JUMP));
       total += mags[k];
       sum += grown;
       peaks.push({hz: ((k + (a - c) / (2 * (a - 2 * b + c) || 1e-9)) * this.rate) / this.size, grown});
@@ -202,27 +220,53 @@ export class Ear {
   }
 }
 
-/** How much of the new sound a pitch accounts for, and how complete its own series of partials is. */
-function explain(peaks: Peak[], midi: number): number {
-  const base = 440 * 2 ** ((midi - 69) / 12);
-  const partials = new Float64Array(PARTIALS + 1);
+/**
+ * Measures how well pitches that sound together account for the new sound
+ * @param peaks the partials that grew
+ * @param pitches MIDI pitches
+ * @returns the share of the new sound that the pitches explain, how complete the series of partials of each pitch
+ *   is, from 0 to 1, and the partials that belong to none of the pitches
+ */
+export function explain(peaks: Peak[], pitches: number[]): {share: number; complete: number[]; rest: Peak[]} {
+  const bases = pitches.map(midi => 440 * 2 ** ((midi - 69) / 12));
+  const partials = bases.map(() => new Float64Array(PARTIALS + 1));
+  const rest: Peak[] = [];
   let total = 0;
   let explained = 0;
-  for (const {hz, grown} of peaks) {
-    const size = Math.sqrt(grown);
+  for (const peak of peaks) {
+    const size = Math.sqrt(peak.grown);
     total += size;
-    const n = Math.round(hz / base);
-    if (n < 1 || n > PARTIALS || Math.abs(1200 * Math.log2(hz / (n * base))) > CENTS) continue;
-    explained += size;
-    partials[n] = Math.max(partials[n], size);
+    let isExplained = false;
+    bases.forEach((base, i) => {
+      const n = partialOf(peak.hz, base);
+      if (!n) return;
+      isExplained = true;
+      partials[i][n] = Math.max(partials[i][n], size);
+    });
+    if (isExplained) explained += size;
+    else rest.push(peak);
   }
-  if (!explained) return 0;
-  const largest = Math.max(...partials);
-  let present = 0;
-  let all = 0;
-  for (let n = 1; n <= EXPECTED; n++) {
-    all += 1 / Math.sqrt(n);
-    present += Math.min(1, (10 * partials[n]) / largest) / Math.sqrt(n);
-  }
-  return (explained / total) * (present / all) ** 0.3;
+  const largest = Math.max(...partials.flatMap(sizes => [...sizes]));
+  const complete: number[] = [];
+  bases.forEach((base, i) => {
+    let present = 0;
+    let all = 0;
+    for (let n = 1; n <= EXPECTED; n++) {
+      // A partial that another pitch has too proves nothing about this pitch
+      if (n * base > TOP || bases.some((other, j) => j !== i && partialOf(n * base, other))) continue;
+      all += 1 / Math.sqrt(n);
+      present += Math.min(1, (10 * partials[i][n]) / largest) / Math.sqrt(n);
+    }
+    // shortcut: a note that starts on a partial of a lower note, such as its octave, is as complete as that
+    // lower note, upgrade when players get such steps right without the upper note
+    const lower = bases.findIndex(other => other < base && partialOf(base, other));
+    complete.push(lower >= 0 ? complete[lower] : largest && all ? present / all : 0);
+  });
+  return {share: explained / (total || 1), complete, rest};
+}
+
+/** The number of the partial of a note that a frequency is, or 0 when it is none of them */
+function partialOf(hz: number, base: number): number {
+  const n = Math.round(hz / base);
+  return n >= 1 && n <= PARTIALS && Math.abs(1200 * Math.log2(hz / (n * base))) <= CENTS ? n : 0;
 }
