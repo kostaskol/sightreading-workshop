@@ -1,7 +1,7 @@
 import abcjs, {type AbsoluteElement, type TuneObject, type VoiceItemNote} from 'abcjs';
 import {fillPages, fitSheet, toAbc} from './abc.ts';
 import {leewayOf} from './along.ts';
-import {initCoach, isPlayingAlong, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
+import {initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
 import {stepsOf, type Step} from './follow.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
@@ -425,7 +425,7 @@ function show() {
   const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
   if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
   draw(piece, settings);
-  if (isTicking && settings.seed !== tickedSeed && !isPlayingAlong()) startTicking();
+  if (isTicking && settings.seed !== tickedSeed && !isPlayingAlong()) void startTicking();
 }
 
 let drawnAt = {width: 0, height: 0};
@@ -673,17 +673,20 @@ function gaps() {
   return clickGaps(METERS[meter], Number(tempo.value));
 }
 
-function startTicking() {
+async function startTicking() {
   tickedSeed = readAddress().seed;
-  void metronome.start(gaps());
+  const beats = gaps();
+  const first = await metronome.start(beats);
+  if (first !== null) moveWithClicks(first + sum(beats));
 }
 
 /** While the coach plays along, the clicks keep its time, so the switch only mutes or unmutes them */
 function setTicking(isOn: boolean) {
   isTicking = isOn;
   if (isPlayingAlong()) metronome.isQuiet = !isOn;
-  else if (isOn) startTicking();
+  else if (isOn) void startTicking();
   else metronome.stop();
+  if (!isOn) moveWithClicks(null);
   tick.ariaPressed = `${isOn}`;
   tick.textContent = isOn ? 'Stop metronome' : 'Metronome';
   if (!isPlayingAlong()) count.textContent = '';
@@ -695,25 +698,30 @@ tempo.addEventListener('change', () => {
   history.replaceState(history.state, '', address(readAddress()));
   remember(location.hash);
   stopPlayAlong();
-  metronome.set(gaps());
+  // A new count-in, so that the line keeps time with the new tempo.
+  if (isTicking) void startTicking();
 });
 find('#again').addEventListener('click', () => {
-  if (isTicking && find<HTMLSelectElement>('#mode').value === 'wait') startTicking();
+  if (isTicking && find<HTMLSelectElement>('#mode').value === 'wait') void startTicking();
 });
 
 initCoach(redraw, {
   tempo: () => Number(tempo.value),
   async countIn() {
+    moveWithClicks(null);
     tickedSeed = readAddress().seed;
     const beats = gaps();
     const first = await metronome.start(beats, {isQuiet: !isTicking});
     return first === null ? null : first + sum(beats);
   },
-  clicks: (clicks, gap) => metronome.start([gap, gap, gap, gap], {clicks}),
+  clicks(clicks, gap) {
+    moveWithClicks(null);
+    return metronome.start([gap, gap, gap, gap], {clicks});
+  },
   // The player's own metronome goes on, with a new count-in.
   stop() {
     count.textContent = '';
-    if (isTicking) startTicking();
+    if (isTicking) void startTicking();
     else metronome.stop();
   },
 });

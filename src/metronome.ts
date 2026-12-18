@@ -67,12 +67,6 @@ export class Metronome {
     return first;
   }
 
-  /** Changes the tempo from the next click, without a new count-in. */
-  set(gaps: number[]) {
-    this.gaps = gaps;
-    this.beat %= gaps.length;
-  }
-
   stop() {
     clearInterval(this.timer);
     this.isOn = false;

@@ -192,16 +192,49 @@ function follow(time: number, pluck: Pluck | null) {
     say(along.unplayed.has(step) ? 'Missed a note.' : 'Not sure which note that was.', true, true);
     paint();
   }
+  run.shown = moveLine(time, due, beat, run.shown);
+  if (along.isDone && time > due.at(-1)! + beat) endRun();
+}
+
+/**
+ * Puts the line where the clock is, and brings the next step into view a little early
+ * @param shown the step last brought into view
+ * @returns the step now in view
+ */
+function moveLine(time: number, due: number[], beat: number, shown: number): number {
   const at = due.findLastIndex(t => t <= time);
   const step = Math.max(0, at);
   const share = at < 0 ? 0 : at + 1 < due.length ? (time - due[at]) / (due[at + 1] - due[at]) : (time - due[at]) / beat;
   const ahead = share > 0.6 && at + 1 < due.length ? step + 1 : step;
-  if (ahead !== run.shown) {
-    run.shown = ahead;
-    sheet.reveal(sheet.marks[ahead][0]);
-  }
+  if (ahead !== shown) sheet.reveal(sheet.marks[ahead][0]);
   playhead.show(step, share);
-  if (along.isDone && time > due.at(-1)! + beat) endRun();
+  return ahead;
+}
+
+/** The player's own metronome: when its first beat after the count-in sounds, and how long a tick lasts, in seconds */
+let clicking: {start: number; tick: number; shown: number} | null = null;
+let clickLoop = 0;
+
+/**
+ * Moves the line with the player's own metronome, outside a run
+ * @param start the time of the first beat after the count-in, or null when the metronome stops
+ */
+export function moveWithClicks(start: number | null) {
+  cancelAnimationFrame(clickLoop);
+  clicking = start === null ? null : {start, tick: 60 / band.tempo() / QUARTER, shown: -1};
+  if (!run && !checking) playhead.hide();
+  if (clicking) clickLoop = requestAnimationFrame(onClick);
+}
+
+function onClick() {
+  if (!clicking) return;
+  clickLoop = requestAnimationFrame(onClick);
+  if (run || checking || !sheet.ticks.length) return;
+  const time = audioContext().currentTime;
+  const due = sheet.ticks.map(t => clicking!.start + t * clicking!.tick);
+  const beat = clicking.tick * QUARTER;
+  if (time > due.at(-1)! + beat) playhead.hide();
+  else clicking.shown = moveLine(time, due, beat, clicking.shown);
 }
 
 function endRun() {
