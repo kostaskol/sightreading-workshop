@@ -75,6 +75,8 @@ To go at your own pace, choose "At my pace" in the strip above the music. The ap
 goes on when you play them. Notes turn green if you get them right the first time, and red if you play another note
 first. Pages turn by themselves. Start over shows after your first note.
 
+Problems with the input, such as a blocked microphone, show under the input list.
+
 - It works on piano and guitar, for single notes and for notes that sound together. Both hands on piano count as one
   step when their notes start together.
 - You can play the notes of a chord together or one after another. The app waits until it has heard all of them.
@@ -102,6 +104,8 @@ a line moves through the music at the tempo of the metronome menu, and the music
 
 - Notes on time turn green. Notes that are early or late turn amber, with a small triangle above them that points
   left for early and right for late. Wrong notes and notes left out turn red.
+- The note you just played shows beside the level meter, in the same colors. The score shows over the music at the
+  end.
 - A note counts for the step whose time is nearest. On time means within 120 ms up to Grade 2, 90 ms up to Grade 5
   and 70 ms after that, and never more than about a third of the time to the next or the last note.
 - A note that comes so late that it is nearer to the next step counts for that step, so a note left out does not
@@ -109,8 +113,8 @@ a line moves through the music at the tempo of the metronome menu, and the music
 - It checks when notes start, not how long you hold them.
 - The clicks stop after the count-in, unless the metronome is on. A microphone can hear the clicks, so use
   headphones or an audio interface when the metronome is on.
-- "Check delay" measures how late your input hears notes: play any note on each click after the first four. The
-  result is kept for each input. Without it, the app uses the delay that the browser reports.
+- "Check delay" opens a window that measures how late your input hears notes: play any note on each click after
+  the first four. The result is kept for each input. Without it, the app uses the delay that the browser reports.
 - Changing the tempo stops the line. Press Start again.
 
 [pitchy](https://github.com/ianprime0509/pitchy) and [fft.js](https://github.com/indutny/fft.js) do the sound analysis.

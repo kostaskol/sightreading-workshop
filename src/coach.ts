@@ -9,8 +9,15 @@ import {QUARTER} from './theory.ts';
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const button = find('#listen');
 const strip = find('#coach');
-const text = find('#coach-text');
+const heard = find('#heard');
+const level = find('#level');
 const bar = find('#level div');
+const inputError = find('#input-error');
+const result = find('#result');
+const resultText = find('#result-text');
+const dialog = find<HTMLDialogElement>('#delay-check');
+const dialogText = find('#delay-text');
+const dialogAgain = find('#delay-again');
 const inputs = find<HTMLSelectElement>('#inputs');
 const again = find('#again');
 const pace = find('#pace');
@@ -93,11 +100,40 @@ const showInputs = (current: string) => (inputs.hidden = ![...inputs.options].so
 /** Counts starts and stops, so that a slow permission prompt cannot switch on a coach that is off again. */
 let session = 0;
 
-/** Writing the same words again lets a screen reader repeat them, for example after the same wrong note twice. */
-function say(message: string, isWrong = false, isAgain = false) {
-  if (isAgain || text.textContent !== message) text.textContent = message;
-  text.classList.toggle('wrong', isWrong);
-  if (isAgain) text.animate([{opacity: 0.2}, {opacity: 1}], 300);
+type Grade = 'right' | 'off-time' | 'wrong';
+
+/** Shows the note just played, colored like the notes on the music */
+function showHeard(pitch: number, grade: Grade) {
+  const name = (sheet.useFlats ? FLATS : SHARPS)[pitch % 12] + (Math.floor(pitch / 12) - 1);
+  const words: Record<Grade, string> = {'right': 'right', 'off-time': 'off the beat', 'wrong': 'wrong'};
+  const hidden = Object.assign(document.createElement('span'), {className: 'sr-only', textContent: ` ${words[grade]}`});
+  heard.replaceChildren(name, hidden);
+  heard.className = grade;
+  heard.hidden = false;
+  heard.animate([{opacity: 0.3}, {opacity: 1}], 200);
+}
+
+/** A problem with the input, shown under its picker. A warning is quieter than an error */
+function showProblem(message: string, isWarning = false) {
+  inputError.textContent = message;
+  inputError.classList.toggle('warning', isWarning);
+  inputError.hidden = false;
+  inputs.ariaInvalid = `${!isWarning}`;
+}
+
+function clearProblem() {
+  inputError.hidden = true;
+  inputError.textContent = '';
+  inputs.ariaInvalid = null;
+}
+
+function showResult(...parts: [text: string, grade: Grade][]) {
+  const title = Object.assign(document.createElement('strong'), {textContent: 'Finished'});
+  const spans = parts.map(([words, grade]) => Object.assign(document.createElement('span'), {
+    className: grade, textContent: words,
+  }));
+  resultText.replaceChildren(title, ...spans);
+  result.hidden = false;
 }
 
 function paint() {
@@ -124,15 +160,11 @@ function paint() {
 
 const isOn = () => !strip.hidden;
 
-function ready(): string {
-  if (mode === 'along') return 'Press Start.';
-  return follower.notes[follower.at]?.length > 1 ? 'Play the blue notes.' : 'Play the blue note.';
-}
-
 function restart() {
   stopRun();
   follower = new Follower(sheet.steps, now);
-  if (mic || keys) say(ready());
+  heard.hidden = true;
+  result.hidden = true;
   paint();
   revealNext();
   showButtons();
@@ -164,8 +196,9 @@ function stopRun() {
 async function startRun() {
   stopRun();
   follower = new Follower(sheet.steps, now);
+  heard.hidden = true;
+  result.hidden = true;
   paint();
-  say('Counting in…');
   const mine = runs;
   const first = await band.countIn();
   if (first === null || mine !== runs) return;
@@ -191,16 +224,13 @@ function follow(time: number, pluck: Pluck | null) {
   if (checking) {
     if (pluck && pluck.id !== lastPluck) checking.heard.push(time - pluck.age - EAR_DELAY);
     if (pluck) lastPluck = pluck.id;
-    if (time > checking.clicks.at(-1)! + 0.6) endCheck();
+    if (checking.clicks.length && time > checking.clicks.at(-1)! + 0.6) endCheck();
     return;
   }
   if (!run || run.isOver) return;
   const {along, due, beat} = run;
   if (pluck) answer(along.judge(pluck, time));
-  for (const step of along.close(time)) {
-    say(along.unplayed.has(step) ? 'Missed a note.' : 'Not sure which note that was.', true, true);
-    paint();
-  }
+  if (along.close(time).length) paint();
   run.shown = moveLine(time, due, beat, run.shown);
   if (along.isDone && time > due.at(-1)! + beat) endRun();
 }
@@ -257,33 +287,35 @@ function endRun() {
   const onTime = steps.filter(i => !along.follower.missed.has(i) && along.timingAt(i) === 'on-time').length;
   const off = steps.filter(i => !along.follower.missed.has(i) && along.timingAt(i) && along.timingAt(i) !== 'on-time');
   const bad = along.follower.missed.size;
-  const parts = [`${onTime} of ${count} on time`];
-  if (off.length) parts.push(`${off.length} early or late`);
-  if (bad) parts.push(`${bad} missed or wrong`);
-  say(`Finished. ${new Intl.ListFormat('en').format(parts)}.`);
+  showResult(
+    [`${onTime} of ${count} on time`, 'right'],
+    ...(off.length ? [[`${off.length} early or late`, 'off-time'] as [string, Grade]] : []),
+    ...(bad ? [[`${bad} missed or wrong`, 'wrong'] as [string, Grade]] : []),
+  );
   showButtons();
   paint();
 }
 
 function answer(hit: Hit | null) {
   if (!hit) return;
-  if (hit.isApart) say('Play the notes together.', true, true);
-  else if (!hit.isRight) say(wrongNote(hit.pitch, sheet.steps[hit.step]), true, true);
-  else if (hit.timing === 'early') say('A little early.', false, true);
-  else if (hit.timing === 'late') say('A little late.', false, true);
-  else say('On time.');
+  const isOff = hit.timing === 'early' || hit.timing === 'late';
+  showHeard(hit.pitch, !hit.isRight || hit.isApart ? 'wrong' : isOff ? 'off-time' : 'right');
   paint();
 }
 
 /** Clicks 12 times at 80 a minute. The notes played on the last 8 show how late the input hears them */
 async function startCheck() {
   stopRun();
-  say('Play any note on each click after the first 4.');
+  dialogText.textContent = 'Play any note on each click after the first 4.';
+  dialogAgain.hidden = true;
+  if (!dialog.open) dialog.showModal();
   const mine = runs;
   const gap = 0.75;
+  // Set before the clicks start, so that closing the dialog stops them.
+  checking = {clicks: [], heard: []};
   const first = await band.clicks(12, gap);
-  if (first === null || mine !== runs) return;
-  checking = {clicks: Array.from({length: 8}, (_, i) => first + (i + 4) * gap), heard: []};
+  if (first === null || mine !== runs || !checking) return;
+  checking.clicks = Array.from({length: 8}, (_, i) => first + (i + 4) * gap);
   if (!mic) loop = requestAnimationFrame(onFrame);
 }
 
@@ -296,12 +328,13 @@ function endCheck() {
     return near.length ? [near[0] - click] : [];
   }).sort((a, b) => a - b);
   if (delays.length < 5) {
-    say('Too few notes on the clicks. Press Check delay to try again.', true);
+    dialogText.textContent = 'Too few notes landed on the clicks.';
+    dialogAgain.hidden = false;
     return;
   }
   const delay = Math.max(0, Math.min(0.4, delays[Math.floor(delays.length / 2)]));
   rememberDelay(inputId(), delay);
-  say(`The input is ${Math.round(delay * 1000)} ms late, and the timing now allows for that. Press Start.`);
+  dialogText.textContent = `Your input is ${Math.round(delay * 1000)} ms late. The timing now allows for that.`;
 }
 
 function revealNext() {
@@ -326,27 +359,12 @@ export function showSheet(next: Sheet) {
 const SHARPS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const FLATS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 
-/** Names a wrong note, and says when only its octave was wrong */
-function wrongNote(pitch: number, step: number[], toDo = ''): string {
-  const gap = pitch - step[0];
-  const name = (sheet.useFlats ? FLATS : SHARPS)[pitch % 12];
-  if (gap % 12 || step.length > 1) return `You played ${name}.${toDo && ` ${toDo}`}`;
-  return `Right name, wrong octave. ${toDo ? `Play the ${gap > 0 ? 'lower' : 'higher'} ${name}.` : ''}`.trim();
-}
-
 function react(verdict: Verdict | null) {
   if (!verdict) return;
   const {at, notes, missed} = follower;
-  if (verdict.isApart) {
-    say('Play the notes together.', true, true);
-  } else if (!verdict.isRight) {
-    say(wrongNote(verdict.pitch, notes[at], 'Try again.'), true, true);
-  } else if (at < notes.length) {
-    say(ready());
-    revealNext();
-  } else {
-    say(`Finished. ${notes.length - missed.size} of ${notes.length} right the first time.`);
-  }
+  showHeard(verdict.pitch, verdict.isRight && !verdict.isApart ? 'right' : 'wrong');
+  if (verdict.isRight && at < notes.length) revealNext();
+  else if (at === notes.length) showResult([`${notes.length - missed.size} of ${notes.length} right the first time`, 'right']);
   paint();
   showButtons();
 }
@@ -363,19 +381,19 @@ function listen(open: Mic) {
     if (time - last < PAUSE) return;
     last = time;
     now = time;
-    const heard = ear.hear(sound, time);
+    const sounds = ear.hear(sound, time);
     // Loudness in decibels, from -60 to 0.
-    bar.style.scale = `${Math.max(0, Math.min(1, 1 + Math.log10(heard.level + 1e-9) / 3))} 1`;
-    if (heard.level > FAINT) lastSound = time;
+    bar.style.scale = `${Math.max(0, Math.min(1, 1 + Math.log10(sounds.level + 1e-9) / 3))} 1`;
+    if (sounds.level > FAINT) lastSound = time;
     lastSound ??= time;
-    if (time - lastSound > PATIENCE && text.textContent?.startsWith('Play the blue')) {
-      say('No sound yet. Check the input and turn up its volume.');
-    } else if (heard.level > FAINT && text.textContent?.startsWith('No sound')) {
-      say(ready());
+    if (time - lastSound > PATIENCE && mode === 'wait' && inputError.hidden) {
+      showProblem('No sound yet. Check the input and turn up its volume.', true);
+    } else if (sounds.level > FAINT && inputError.classList.contains('warning')) {
+      clearProblem();
     }
     // Before a start, playing along has nothing to judge.
-    if (run || checking) follow(time, heard.pluck);
-    else if (mode === 'wait') react(heard.pluck && follower.judge(heard.pluck, time));
+    if (run || checking) follow(time, sounds.pluck);
+    else if (mode === 'wait') react(sounds.pluck && follower.judge(sounds.pluck, time));
   };
   step();
 }
@@ -449,6 +467,10 @@ function closeMic() {
   }
   keys = null;
   bar.style.scale = '0 1';
+  level.hidden = false;
+  heard.hidden = true;
+  result.hidden = true;
+  clearProblem();
 }
 
 /** Opens the input. A new input keeps the place in the music. */
@@ -456,20 +478,21 @@ async function start(id = recallInput(), isSwitch = false) {
   closeMic();
   const mine = session;
   showInputs(id ?? '');
+  // Keys are exact, so loudness says nothing.
+  level.hidden = id === MIDI;
   if (id === MIDI) {
     await startKeys(mine, isSwitch);
     return;
   }
   if (!navigator.mediaDevices) {
-    say('The browser allows the microphone only on https or localhost addresses.', true);
+    showProblem('The browser allows the microphone only on https or localhost addresses.');
     return;
   }
-  say('Allow the microphone. The sound stays on this device.');
   try {
     const open = await openMic(id, () => {
       closeMic();
-      again.hidden = false;
-      say('The sound input was disconnected. Connect it and press Start over.', true);
+      showButtons();
+      showProblem('The sound input was disconnected. Connect it and try again.');
     });
     if (mine !== session) {
       open.close();
@@ -478,8 +501,7 @@ async function start(id = recallInput(), isSwitch = false) {
     mic = open;
     showButtons();
     if (id !== null) rememberInput(id || open.id);
-    if (isSwitch) say(ready());
-    else restart();
+    if (!isSwitch) restart();
     listen(open);
     await fillInputs(open.id, mine);
   } catch (error) {
@@ -490,22 +512,20 @@ async function start(id = recallInput(), isSwitch = false) {
       void start(null);
       return;
     }
-    say(explainFailure(error), true);
+    showProblem(explainFailure(error));
     await fillInputs(id ?? '', mine);
   }
 }
 
 /** Listens to every MIDI keyboard, so a keyboard plugged in later works too. */
 async function startKeys(mine: number, isSwitch: boolean) {
-  say('Allow MIDI devices. The notes stay on this device.');
   try {
     const access = await navigator.requestMIDIAccess();
     if (mine !== session) return;
     keys = access;
     showButtons();
     rememberInput(MIDI);
-    if (isSwitch) say(ready());
-    else restart();
+    if (!isSwitch) restart();
     const connect = () => {
       for (const input of access.inputs.values()) {
         input.onmidimessage = ({data, timeStamp}) => {
@@ -516,14 +536,14 @@ async function startKeys(mine: number, isSwitch: boolean) {
           else if (!run && mode === 'wait') react(follower.press(pitch, timeStamp / 1000));
         };
       }
-      if (!access.inputs.size) say('No MIDI keyboard found. Connect one and play.', true);
-      else if (text.textContent?.startsWith('No MIDI')) say(ready());
+      if (!access.inputs.size) showProblem('No MIDI keyboard found. Connect one and play.');
+      else clearProblem();
     };
     access.onstatechange = connect;
     connect();
   } catch {
     if (mine !== session) return;
-    say('The browser blocks MIDI devices. Allow them for this page or choose another input.', true);
+    showProblem('The browser blocks MIDI devices. Allow them for this page or choose another input.');
   }
   await fillInputs(MIDI, mine);
 }
@@ -541,10 +561,10 @@ export function stopCoach() {
   if (isOn()) setOn(false);
 }
 
-/** Whether the coach keeps time with a line, so the clicks belong to it */
 /** Whether the coach checks only the notes and waits for each one */
 export const isAtOwnPace = () => mode === 'wait';
 
+/** Whether the coach keeps time with a line, so the clicks belong to it */
 export const isPlayingAlong = () => mode === 'along' && !!run && !run.isOver;
 
 /** Stops the line, for example when the tempo changes, so that the next start uses the new tempo */
@@ -569,6 +589,13 @@ export function initCoach(onResize: () => void, clicks: Band) {
     restart();
   });
   checkDelay.addEventListener('click', () => void startCheck());
+  dialogAgain.addEventListener('click', () => void startCheck());
+  find('#delay-close').addEventListener('click', () => dialog.close());
+  // Closing ends the clicks of a check that is still going.
+  dialog.addEventListener('close', () => {
+    if (checking) stopRun();
+  });
+  find('#result-close').addEventListener('click', () => (result.hidden = true));
   button.addEventListener('click', () => setOn(!isOn()));
   // Messages can wrap onto a second line, which leaves less room for the music.
   let height = 0;

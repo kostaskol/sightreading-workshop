@@ -237,7 +237,8 @@
           </button>
           <div id="coach" hidden>
             <div id="level" aria-hidden="true"><div></div></div>
-            <p id="coach-text" role="status"></p>
+            <output id="heard" aria-live="polite" hidden></output>
+            <span class="spacer"></span>
             <button type="button" class="plain" id="again">Start over</button>
             <button type="button" class="plain" id="delay" hidden>Check delay</button>
             <select id="inputs" aria-label="Input"></select>
@@ -250,14 +251,20 @@
                 <button type="button" popovertarget="pace-tip" aria-label="About timing"></button>
                 <p popover class="tip" id="pace-tip">
                   In time: after one bar of clicks, a line moves through the music. Play with it. Each note must be
-                  right and on time. At my pace: only the notes count. The music waits for you.
+                  right and on time. At my pace: only the notes count. The music waits for you. The sound stays on
+                  this device.
                 </p>
               </div>
             </div>
+            <p id="input-error" role="alert" hidden></p>
           </div>
         </div>
         <div class="card">
           <output id="count" aria-hidden="true"></output>
+          <div id="result" role="status" hidden>
+            <p id="result-text"></p>
+            <button type="button" class="plain" id="result-close" aria-label="Close the result">×</button>
+          </div>
           <div id="sheet"></div>
           <div id="foot">
             <div class="info" id="marks">
@@ -274,6 +281,14 @@
           </div>
         </div>
       </main>
+      <dialog id="delay-check" aria-labelledby="delay-title">
+        <h2 id="delay-title">Check delay</h2>
+        <p id="delay-text"></p>
+        <div class="line">
+          <button type="button" class="plain" id="delay-close">Close</button>
+          <button type="button" class="plain main" id="delay-again" hidden>Try again</button>
+        </div>
+      </dialog>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

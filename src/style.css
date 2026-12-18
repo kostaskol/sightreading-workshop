@@ -571,18 +571,129 @@ main {
   margin-top: 8px;
 }
 
-#coach p {
-  flex: 1 1 260px;
-  margin: 0;
-}
-
-#coach .wrong {
-  color: #b91c1c;
+#coach .spacer {
+  flex: 1;
 }
 
 #inputs {
   max-width: min(300px, 100%);
   text-overflow: ellipsis;
+}
+
+#inputs[aria-invalid='true'] {
+  border-color: #b91c1c;
+}
+
+#input-error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 15px;
+  color: #b91c1c;
+  text-align: right;
+}
+
+#input-error.warning {
+  color: var(--quiet);
+}
+
+/* The note just played, in the colors of the marks on the music. */
+#heard {
+  min-width: 3em;
+  padding: 2px 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  border-radius: 999px;
+}
+
+#heard.right {
+  color: #15803d;
+  background: #f0fdf4;
+}
+
+#heard.off-time {
+  color: #b45309;
+  background: #fffbeb;
+}
+
+#heard.wrong {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Over the music, which is over once the result shows. */
+#result {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(17 24 39 / 18%);
+}
+
+#result-text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+}
+
+#result .right {
+  color: #15803d;
+}
+
+#result .off-time {
+  color: #b45309;
+}
+
+#result .wrong {
+  color: #b91c1c;
+}
+
+#result-close {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 20px;
+  border: 0;
+}
+
+#delay-check {
+  width: min(440px, 100vw - 2 * var(--gutter));
+  padding: 24px;
+  color: inherit;
+  background: var(--surface);
+  border: 0;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(17 24 39 / 18%);
+}
+
+/* Covers the music: the check has nothing to do with the piece. */
+#delay-check::backdrop {
+  background: var(--page);
+}
+
+#delay-check p {
+  margin: 12px 0 20px;
+}
+
+#delay-check .line {
+  justify-content: flex-end;
 }
 
 #level {
@@ -709,6 +820,7 @@ h1 {
 }
 
 .card {
+  position: relative;
   padding: 28px 24px;
   background: var(--surface);
   border-radius: 12px;
