@@ -1,6 +1,7 @@
 import abcjs, {type AbsoluteElement, type TuneObject, type VoiceItemNote} from 'abcjs';
 import {fillPages, fitSheet, toAbc} from './abc.ts';
-import {initCoach, showSheet, stopCoach} from './coach.ts';
+import {leewayOf} from './along.ts';
+import {initCoach, isPlayingAlong, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
 import {stepsOf, type Step} from './follow.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
@@ -424,7 +425,7 @@ function show() {
   const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
   if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
   draw(piece, settings);
-  if (metronome.isOn && settings.seed !== tickedSeed) startTicking();
+  if (isTicking && settings.seed !== tickedSeed && !isPlayingAlong()) startTicking();
 }
 
 let drawnAt = {width: 0, height: 0};
@@ -436,29 +437,33 @@ function draw(piece: Piece, settings: Address) {
   const steps = stepsOf(piece);
   showSheet({
     steps: steps.map(step => step.pitches),
-    marks: playedNotes(tune, steps),
+    ticks: steps.map(step => step.t),
+    ...playedNotes(tune, steps),
+    leeway: leewayOf(settings.grade),
     useFlats: piece.key.fifths < 0,
     reveal,
   });
 }
 
-/** The drawn shapes of the notes of each step. Tied notes are one note */
-function playedNotes({lines}: TuneObject, steps: Step[]): Element[][] {
-  const played = {right: [] as Element[][], left: [] as Element[][]};
+/** The drawn shapes of the notes of each step, and the line of music it is on. Tied notes are one note */
+function playedNotes({lines}: TuneObject, steps: Step[]): {marks: Element[][]; rows: number[]} {
+  const played = {right: [] as {shapes: Element[]; row: number}[], left: [] as {shapes: Element[]; row: number}[]};
   for (const hand of ['right', 'left'] as const) {
     // The left hand is a second staff on piano and a second voice on guitar
-    const voice = lines.flatMap(({staff}) => {
-      return (hand === 'right' ? staff?.[0].voices?.[0] : staff?.[1]?.voices?.[0] ?? staff?.[0].voices?.[1]) ?? [];
+    const voice = lines.flatMap(({staff}, row) => {
+      const voice = hand === 'right' ? staff?.[0].voices?.[0] : staff?.[1]?.voices?.[0] ?? staff?.[0].voices?.[1];
+      return (voice ?? []).map(item => ({item, row}));
     });
-    for (const item of voice) {
+    for (const {item, row} of voice) {
       if (item.el_type !== 'note' || !item.pitches) continue;
       const shapes = (item as VoiceItemNote & {abselem: AbsoluteElement}).abselem.elemset;
-      if (item.pitches[0].endTie) played[hand].at(-1)?.push(...shapes);
-      else played[hand].push([...shapes]);
+      if (item.pitches[0].endTie) played[hand].at(-1)?.shapes.push(...shapes);
+      else played[hand].push({shapes: [...shapes], row});
     }
   }
   const next = {right: 0, left: 0};
-  return steps.map(step => step.hands.flatMap(hand => played[hand][next[hand]++] ?? []));
+  const found = steps.map(step => step.hands.map(hand => played[hand][next[hand]++]).filter(Boolean));
+  return {marks: found.map(notes => notes.flatMap(n => n.shapes)), rows: found.map(notes => notes[0]?.row ?? 0)};
 }
 
 /** Turns to the page of a note, or scrolls to it when there are no pages. */
@@ -660,6 +665,8 @@ cancel.addEventListener('click', () => {
 const metronome = new Metronome((beat, isCountIn) => (count.textContent = isCountIn ? `${beat + 1}` : ''));
 /** The piece the count-in was for. A new piece gets its own count-in. */
 let tickedSeed = 0;
+/** The player turned the metronome on. Playing along also counts in with it, without this */
+let isTicking = false;
 
 function gaps() {
   const {meter} = readAddress();
@@ -668,29 +675,48 @@ function gaps() {
 
 function startTicking() {
   tickedSeed = readAddress().seed;
-  metronome.start(gaps());
+  void metronome.start(gaps());
 }
 
+/** While the coach plays along, the clicks keep its time, so the switch only mutes or unmutes them */
 function setTicking(isOn: boolean) {
-  if (isOn) startTicking();
+  isTicking = isOn;
+  if (isPlayingAlong()) metronome.isQuiet = !isOn;
+  else if (isOn) startTicking();
   else metronome.stop();
   tick.ariaPressed = `${isOn}`;
   tick.textContent = isOn ? 'Stop metronome' : 'Metronome';
-  count.textContent = '';
+  if (!isPlayingAlong()) count.textContent = '';
 }
 
-tick.addEventListener('click', () => setTicking(!metronome.isOn));
+tick.addEventListener('click', () => setTicking(!isTicking));
 // Not through the hash, since a redraw would also reset the notes the coach has heard.
 tempo.addEventListener('change', () => {
   history.replaceState(history.state, '', address(readAddress()));
   remember(location.hash);
+  stopPlayAlong();
   metronome.set(gaps());
 });
 find('#again').addEventListener('click', () => {
-  if (metronome.isOn) startTicking();
+  if (isTicking && find<HTMLSelectElement>('#mode').value === 'wait') startTicking();
 });
 
-initCoach(redraw);
+initCoach(redraw, {
+  tempo: () => Number(tempo.value),
+  async countIn() {
+    tickedSeed = readAddress().seed;
+    const beats = gaps();
+    const first = await metronome.start(beats, {isQuiet: !isTicking});
+    return first === null ? null : first + sum(beats);
+  },
+  clicks: (clicks, gap) => metronome.start([gap, gap, gap, gap], {clicks}),
+  // The player's own metronome goes on, with a new count-in.
+  stop() {
+    count.textContent = '';
+    if (isTicking) startTicking();
+    else metronome.stop();
+  },
+});
 addEventListener('hashchange', show);
 addEventListener('resize', () => requestAnimationFrame(redrawIfResized));
 

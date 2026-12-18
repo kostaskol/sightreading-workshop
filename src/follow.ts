@@ -8,6 +8,8 @@ export interface Step {
   pitches: number[];
   /** The hands that start a note */
   hands: ('right' | 'left')[];
+  /** Ticks from the start of the piece */
+  t: number;
 }
 
 /**
@@ -25,7 +27,7 @@ export function stepsOf({instrument, key, meter, bars}: Piece): Step[] {
       for (const event of bar[hand]) {
         if (event.notes.length && !isTied) {
           const time = i * barLength(meter) + event.t;
-          const step = steps.get(time) ?? {pitches: [], hands: []};
+          const step = steps.get(time) ?? {pitches: [], hands: [], t: time};
           step.pitches.push(...event.notes.map(n => semitone(key, n) + octave));
           step.hands.push(hand);
           steps.set(time, step);
@@ -36,7 +38,7 @@ export function stepsOf({instrument, key, meter, bars}: Piece): Step[] {
   }
   return [...steps.keys()].sort((a, b) => a - b).map(time => {
     const {pitches, hands} = steps.get(time)!;
-    return {pitches: [...new Set(pitches)].sort((a, b) => a - b), hands};
+    return {pitches: [...new Set(pitches)].sort((a, b) => a - b), hands, t: time};
   });
 }
 
@@ -145,6 +147,21 @@ export class Follower {
     if (pitch === this.last.pitch && isEcho) return null;
     this.missed.add(this.at);
     return {isRight: false, pitch};
+  }
+
+  /** Gives up on the step it waits for, which counts as missed, and waits for the next one */
+  skip() {
+    if (this.at >= this.notes.length) return;
+    this.missed.add(this.at);
+    this.at++;
+    this.matches = this.misses = 0;
+    this.shown.clear();
+    this.pressed.clear();
+  }
+
+  /** Leaves a pluck without a verdict, for example one that came too late for its step */
+  ignore(id: number) {
+    this.judged = Math.max(this.judged, id);
   }
 
   /**

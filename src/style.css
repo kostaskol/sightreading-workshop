@@ -674,6 +674,26 @@ h1 {
   fill: #15803d;
 }
 
+/* Amber, with a triangle above that points the way the note was off, for players who see colors alike. */
+#sheet .off-time {
+  color: #b45309;
+  fill: #b45309;
+}
+
+#sheet .timing-mark {
+  fill: #b45309;
+  stroke: none;
+}
+
+/* The line that the notes are played with. Under the notes would be nicer, but the drawing has one layer. */
+#sheet .playhead {
+  stroke: var(--blue);
+  stroke-width: 2px;
+  stroke-linecap: round;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
 /* Hollow as well as red, for players who see red and green alike. */
 #sheet .missed {
   color: #dc2626;
