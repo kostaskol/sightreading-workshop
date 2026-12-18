@@ -482,14 +482,58 @@ main {
 
 .heading {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr auto auto;
   align-items: center;
   gap: 2px 4px;
   margin-bottom: 12px;
 }
 
-#open-setup {
+#listen {
   grid-area: 1 / 3;
+  margin-right: 4px;
+}
+
+#open-setup {
+  grid-area: 1 / 4;
+}
+
+#coach {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+#coach p {
+  flex: 1 1 260px;
+  margin: 0;
+}
+
+#coach .wrong {
+  color: #b91c1c;
+}
+
+#inputs {
+  max-width: min(300px, 100%);
+  text-overflow: ellipsis;
+}
+
+#level {
+  width: 72px;
+  height: 8px;
+  overflow: hidden;
+  background: var(--line);
+  border-radius: 4px;
+}
+
+#level div {
+  height: 100%;
+  background: var(--blue);
+  border-radius: inherit;
+  transform-origin: left;
+  scale: 0 1;
 }
 
 h1 {
@@ -502,7 +546,7 @@ h1 {
 }
 
 #cancel {
-  grid-column: 3;
+  grid-column: 4;
 }
 
 #info {
@@ -592,12 +636,43 @@ h1 {
   display: block !important;
 }
 
+/* Bold, so that it stands out from a music stand. */
+#sheet .next-note {
+  color: var(--blue);
+  fill: var(--blue);
+  stroke: var(--blue);
+  stroke-width: 1.5px;
+}
+
+#sheet .next-note text {
+  stroke: none;
+}
+
+#sheet .right {
+  color: #15803d;
+  fill: #15803d;
+}
+
+/* Hollow as well as red, for players who see red and green alike. */
+#sheet .missed {
+  color: #dc2626;
+  fill: #fff;
+  stroke: #dc2626;
+  stroke-width: 1.5px;
+}
+
+#sheet .missed text {
+  fill: var(--ink);
+  stroke: none;
+}
+
 #reset-level {
   margin-top: 12px;
 }
 
 /* Lifts finger numbers clear of notes above the staff. */
 #sheet text {
+  fill: var(--ink);
   translate: 0 -2px;
 }
 
@@ -736,6 +811,16 @@ h1 {
   .wide,
   #textures {
     grid-template-columns: 1fr;
+  }
+
+  [data-instrument='guitar'] #listen {
+    grid-area: 2 / 1 / auto / span 2;
+    margin: 8px 4px 0 0;
+  }
+
+  [data-instrument='guitar'] #open-setup {
+    grid-area: 2 / 3 / auto / span 2;
+    margin-top: 8px;
   }
 
   .moves {

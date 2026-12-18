@@ -1,5 +1,7 @@
-import abcjs from 'abcjs';
+import abcjs, {type AbsoluteElement, type TuneObject, type VoiceItemNote} from 'abcjs';
 import {fillPages, fitSheet, toAbc} from './abc.ts';
+import {initCoach, showSheet, stopCoach} from './coach.ts';
+import {melodyOf} from './follow.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
   ACCOMPANIMENTS, CHORDS, COMMON, GRADES, harderKeys, INSTRUMENTS, LEVELS, nameOf, NOTES, playable, RHYTHMS,
@@ -388,6 +390,7 @@ function show() {
   setup.hidden = !isSettingUp;
   practice.hidden = isSettingUp;
   if (isSettingUp) {
+    stopCoach();
     // The address has the last piece, so a refill here would undo the choices from other steps.
     if (changesScreen) fillForms();
     if (step > 1 && !setup.checkValidity()) goToStep(1);
@@ -408,12 +411,49 @@ function show() {
   const piece = generate(settings);
   const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
   if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
+  if (piece.instrument !== 'guitar') stopCoach();
   draw(piece, settings);
 }
 
 let drawnAt = {width: 0, height: 0};
 
+let tune: TuneObject;
+
 function draw(piece: Piece, settings: Address) {
+  lay(piece, settings);
+  showSheet({
+    melody: piece.instrument === 'guitar' ? melodyOf(piece) : null,
+    marks: playedNotes(tune),
+    useFlats: piece.key.fifths < 0,
+    reveal,
+  });
+}
+
+/** The drawn shapes of each note in the melody. Tied notes are one note. */
+function playedNotes({lines}: TuneObject): Element[][] {
+  const played: Element[][] = [];
+  for (const item of lines.flatMap(line => line.staff?.[0].voices?.[0] ?? [])) {
+    if (item.el_type !== 'note' || !item.pitches) continue;
+    const shapes = (item as VoiceItemNote & {abselem: AbsoluteElement}).abselem.elemset;
+    if (item.pitches[0].endTie) played.at(-1)?.push(...shapes);
+    else played.push([...shapes]);
+  }
+  return played;
+}
+
+/** Turns to the page of a note, or scrolls to it when there are no pages. */
+function reveal(shape: Element) {
+  const index = pages.findIndex(lines => lines.some(line => line.contains(shape)));
+  if (index >= 0) {
+    if (index !== page) openPage(index);
+    return;
+  }
+  const {top, bottom} = shape.getBoundingClientRect();
+  if (top < 80 || bottom > innerHeight - 140) shape.scrollIntoView({block: 'center', behavior: 'smooth'});
+}
+
+/** Draws the music at the size that fits the screen. */
+function lay(piece: Piece, settings: Address) {
   drawnAt = {width: innerWidth, height: innerHeight};
   const below = parseFloat(getComputedStyle(card).paddingBottom)
     + parseFloat(getComputedStyle(card.parentElement!).paddingBottom);
@@ -434,7 +474,7 @@ function draw(piece: Piece, settings: Address) {
       staffwidth: width / size - side * 2,
       paddingtop: 3, paddingbottom: 0, paddingleft: side, paddingright: side,
     } as const;
-    abcjs.renderAbc(sheet, abc, options);
+    [tune] = abcjs.renderAbc(sheet, abc, options);
     return sheet.querySelector('svg')!.viewBox.baseVal.height * size;
   };
   const height = render(scale);
@@ -492,7 +532,11 @@ addEventListener('keydown', event => {
 /** Phone browsers change height as their toolbars hide. Redrawing then would move the music during play. */
 function redrawIfResized() {
   const isSameSpace = innerWidth === drawnAt.width && Math.abs(innerHeight - drawnAt.height) < 120;
-  if (isSameSpace || practice.hidden) return;
+  if (!isSameSpace) redraw();
+}
+
+function redraw() {
+  if (practice.hidden) return;
   const settings = readAddress();
   draw(generate(settings), settings);
 }
@@ -592,6 +636,7 @@ cancel.addEventListener('click', () => {
   else location.replace('#' + pieceAddress());
 });
 
+initCoach(redraw);
 addEventListener('hashchange', show);
 addEventListener('resize', () => requestAnimationFrame(redrawIfResized));
 

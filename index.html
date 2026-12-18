@@ -201,7 +201,14 @@
             </button>
             <p popover id="about"></p>
           </div>
+          <button type="button" class="plain guitar-only" id="listen" aria-pressed="false">Listen to me</button>
           <button type="button" class="plain" id="open-setup">Practice setup</button>
+          <div id="coach" hidden>
+            <div id="level" aria-hidden="true"><div></div></div>
+            <p id="coach-text" role="status"></p>
+            <button type="button" class="plain" id="again">Start over</button>
+            <select id="inputs" aria-label="Sound input"></select>
+          </div>
         </div>
         <div class="card">
           <div id="sheet"></div>

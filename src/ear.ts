@@ -1,0 +1,228 @@
+import FFT from 'fft.js';
+import {PitchDetector} from 'pitchy';
+
+/** Lowest and highest MIDI pitch to listen for. */
+const LOWEST = 38;
+const HIGHEST = 84;
+/** Sounds below this level are room noise. */
+const SILENCE = 0.0002;
+/** A pluck makes at least this share of the spectrum grow. */
+const ATTACK = 0.22;
+/** Seconds between the two spectra that show the growth. */
+const LOOK_BACK = 0.09;
+/** Seconds in which the memory of a loud sound fades to a third. */
+const FADE = 1.5;
+/** Shortest time between two plucks. */
+const GAP = 0.07;
+/** How much brighter than the sound just before it a snap is. */
+const SNAP = 3;
+/** Clarity from which the sound counts as one note. */
+const CLEAR = 0.93;
+/** Highest frequency in use, in Hz. */
+const TOP = 5000;
+/** Partials that can belong to a note, and the ones that should all be there. */
+const PARTIALS = 15;
+const EXPECTED = 8;
+/** How far a partial may be out of tune. */
+const CENTS = 40;
+
+export interface Pluck {
+  id: number;
+  /** Seconds since the pluck began. */
+  age: number;
+  /** Largest share of the spectrum that grew. It stays small when a string that still rings is played again. */
+  growth: number;
+  /** The pick made a short, bright snap. */
+  snapped: boolean;
+  /** How well each MIDI pitch explains the new sound, from 0 to 1. */
+  scores: number[];
+  best: number;
+  /** Pitch of the whole sound when it is one clear note. Fractions are out of tune. */
+  clear: number | null;
+}
+
+export interface Heard {
+  /** Loudness from 0 to 1. */
+  level: number;
+  pluck: Pluck | null;
+}
+
+interface Peak {
+  hz: number;
+  /** Growth since just before the pluck. */
+  grown: number;
+}
+
+interface Growth {
+  peaks: Peak[];
+  /** Share of the spectrum that grew. */
+  growth: number;
+  grown: number;
+  total: number;
+}
+
+interface Spectrum {
+  time: number;
+  mags: Float32Array;
+}
+
+/**
+ * Finds the note of each pluck, also while other strings still ring.
+ * It compares the spectrum with the one from just before the pluck, so only the new note is left.
+ */
+export class Ear {
+  /** Samples that `hear` needs each time. */
+  readonly size: number;
+  private readonly rate: number;
+  private readonly fft: FFT;
+  private readonly shape: Float32Array;
+  private readonly shaped: Float32Array;
+  private readonly out: number[];
+  private readonly detector: PitchDetector<Float32Array>;
+  private readonly past: Spectrum[] = [];
+  private before: Float32Array | null = null;
+  private pluck: Pluck | null = null;
+  private began = -Infinity;
+  private loudest = 0;
+  private lastTime = 0;
+  private heardUntil = 0;
+  private readonly brightness: number[] = [];
+  private frames = 0;
+  private isArmed = true;
+  private count = 0;
+
+  constructor(rate: number) {
+    this.rate = rate;
+    this.size = 2 ** Math.round(Math.log2(rate * 0.085));
+    this.fft = new FFT(this.size);
+    this.out = this.fft.createComplexArray();
+    this.shaped = new Float32Array(this.size);
+    this.shape = Float32Array.from({length: this.size}, (_, i) => {
+      return 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / this.size);
+    });
+    this.detector = PitchDetector.forFloat32Array(this.size / 2);
+  }
+
+  /** Takes the latest samples. Call it about 60 times a second, with the time in seconds of the last sample. */
+  hear(sound: Float32Array, time: number): Heard {
+    const recent = sound.subarray(this.size / 2);
+    let sum = 0;
+    for (const v of recent) sum += v * v;
+    const level = Math.sqrt(sum / recent.length);
+    const mags = this.spectrum(sound);
+    while (this.past.length > 1 && this.past[1].time <= time - LOOK_BACK) this.past.shift();
+    const old = this.past[0]?.mags ?? null;
+    this.past.push({time, mags});
+    const {growth, grown, total} = this.peaks(mags, old);
+    this.loudest = Math.max(total, this.loudest * Math.exp(-(time - this.lastTime) / FADE));
+    this.lastTime = time;
+    // A long note that fades can wobble, but what grows then is small next to what was there before.
+    const isNew = grown > this.loudest * 0.1;
+    const isSnap = this.hasSnap(sound, time);
+    if (level < SILENCE) {
+      this.pluck = null;
+      this.isArmed = true;
+      return {level, pluck: null};
+    }
+    if (time - this.began > GAP) {
+      if (growth < ATTACK * 0.6) this.isArmed = true;
+      if (isSnap || (this.isArmed && growth > ATTACK && isNew)) {
+        this.isArmed = false;
+        this.before = old;
+        this.began = time;
+        this.frames = 0;
+        const scores = Array<number>(HIGHEST + 1).fill(0);
+        this.pluck = {id: ++this.count, age: 0, growth, snapped: isSnap, scores, best: 0, clear: null};
+      }
+    }
+    const {pluck} = this;
+    if (!pluck) return {level, pluck: null};
+    pluck.age = time - this.began;
+    pluck.growth = Math.max(pluck.growth, growth);
+    const [hz, clarity] = this.detector.findPitch(recent, this.rate);
+    const pitch = 69 + 12 * Math.log2(hz / 440);
+    pluck.clear = clarity > CLEAR && pitch > LOWEST - 0.5 && pitch < HIGHEST + 0.5 ? pitch : null;
+    if (pluck.age > 0.025 && pluck.age < 0.5) {
+      this.frames++;
+      const {peaks} = this.peaks(mags, this.before);
+      const floor = Math.max(...peaks.map(p => p.grown)) * 0.03;
+      const grown = peaks.filter(p => p.grown > floor);
+      for (let m = LOWEST; m <= HIGHEST; m++) {
+        pluck.scores[m] += (explain(grown, m) - pluck.scores[m]) / Math.min(this.frames, 6);
+        if (pluck.scores[m] > pluck.scores[pluck.best]) pluck.best = m;
+      }
+    }
+    return {level, pluck};
+  }
+
+  /**
+   * A string that rings already grows little when it is played again.
+   * The pick or nail still makes a short, bright snap.
+   */
+  private hasSnap(sound: Float32Array, time: number): boolean {
+    const slice = Math.round(this.rate * 0.005);
+    const fresh = Math.min(Math.round((time - this.heardUntil) * this.rate), this.size / 2);
+    this.heardUntil = time;
+    let isSnap = false;
+    for (let start = this.size - fresh; start + slice <= this.size; start += slice) {
+      let energy = 1e-12;
+      for (let i = start; i < start + slice; i++) energy += (sound[i] - sound[i - 1]) ** 2;
+      const usual = this.brightness.slice(0, 8).reduce((a, b) => a + b, 0) / 8;
+      if (this.brightness.length > 8 && energy > usual * SNAP) isSnap = true;
+      this.brightness.push(energy);
+      if (this.brightness.length > 9) this.brightness.shift();
+    }
+    return isSnap;
+  }
+
+  /** Strength of each frequency bin. */
+  private spectrum(sound: Float32Array): Float32Array {
+    for (let i = 0; i < this.size; i++) this.shaped[i] = sound[i] * this.shape[i];
+    this.fft.realTransform(this.out, this.shaped);
+    return Float32Array.from({length: Math.floor((TOP / this.rate) * this.size) + 2}, (_, k) => {
+      return (Math.hypot(this.out[2 * k], this.out[2 * k + 1]) * 4) / this.size;
+    });
+  }
+
+  /** The partials in a spectrum, and the share of it that grew since an older one. */
+  private peaks(mags: Float32Array, old: Float32Array | null): Growth {
+    const peaks: Peak[] = [];
+    let total = 1e-9;
+    let sum = 0;
+    for (let k = 2; k < mags.length - 1; k++) {
+      if (mags[k] <= mags[k - 1] || mags[k] < mags[k + 1]) continue;
+      const was = old ? Math.max(old[k - 1], old[k], old[k + 1]) : 0;
+      const [a, b, c] = [mags[k - 1], mags[k], mags[k + 1]].map(m => Math.log(m + 1e-9));
+      const grown = Math.max(0, mags[k] - was * 1.1);
+      total += mags[k];
+      sum += grown;
+      peaks.push({hz: ((k + (a - c) / (2 * (a - 2 * b + c) || 1e-9)) * this.rate) / this.size, grown});
+    }
+    return {peaks, growth: sum / total, grown: sum, total};
+  }
+}
+
+/** How much of the new sound a pitch accounts for, and how complete its own series of partials is. */
+function explain(peaks: Peak[], midi: number): number {
+  const base = 440 * 2 ** ((midi - 69) / 12);
+  const partials = new Float64Array(PARTIALS + 1);
+  let total = 0;
+  let explained = 0;
+  for (const {hz, grown} of peaks) {
+    const size = Math.sqrt(grown);
+    total += size;
+    const n = Math.round(hz / base);
+    if (n < 1 || n > PARTIALS || Math.abs(1200 * Math.log2(hz / (n * base))) > CENTS) continue;
+    explained += size;
+    partials[n] = Math.max(partials[n], size);
+  }
+  if (!explained) return 0;
+  const largest = Math.max(...partials);
+  let present = 0;
+  let all = 0;
+  for (let n = 1; n <= EXPECTED; n++) {
+    all += 1 / Math.sqrt(n);
+    present += Math.min(1, (10 * partials[n]) / largest) / Math.sqrt(n);
+  }
+  return (explained / total) * (present / all) ** 0.3;
+}
