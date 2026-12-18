@@ -44,8 +44,12 @@ export interface Verdict {
   isRight: boolean;
   /** MIDI pitch it heard. */
   pitch: number;
+  /** The right keys of a chord went down too far apart. */
+  isApart?: boolean;
 }
 
+/** Seconds within which the keys of a chord must go down */
+const KEYS_TOGETHER = 0.08;
 /** Frames that must agree before a note counts. */
 const AGREE = 3;
 /** A new note makes at least this share of the spectrum grow. */
@@ -58,6 +62,12 @@ const STANDS_OUT = 0.4;
 const LEFT_OVER = 0.15;
 /** Share of its own partials that a note of a step shows when it was played */
 const SHOWS = 0.3;
+
+/** The pitch of a key that a MIDI message presses, or null for any other message */
+export function keyOf([status, pitch, velocity]: Uint8Array): number | null {
+  // A note-on with no velocity is a note-off.
+  return (status & 0xf0) === 0x90 && velocity > 0 ? pitch : null;
+}
 
 /** Waits for each step of a piece in turn */
 export class Follower {
@@ -77,6 +87,8 @@ export class Follower {
   /** When each pitch was last played. */
   private readonly played = new Map<number, number>();
   private last = {pitch: 0, time: -Infinity};
+  /** When each key of the step it waits for went down */
+  private readonly pressed = new Map<number, number>();
 
   /** Plucks from before this time belong to an earlier attempt. */
   private readonly since: number;
@@ -133,6 +145,28 @@ export class Follower {
     if (pitch === this.last.pitch && isEcho) return null;
     this.missed.add(this.at);
     return {isRight: false, pitch};
+  }
+
+  /**
+   * Judges a key of a MIDI keyboard, which gives the exact pitch
+   * @param time seconds, on the clock of the keyboard
+   * @returns the verdict, or null while keys of the step are still to come
+   */
+  press(pitch: number, time: number): Verdict | null {
+    const step = this.notes[this.at];
+    if (!step) return null;
+    if (!step.includes(pitch)) {
+      this.pressed.clear();
+      this.missed.add(this.at);
+      return {isRight: false, pitch};
+    }
+    const isApart = [...this.pressed.values()].some(at => time - at > KEYS_TOGETHER);
+    if (isApart) this.pressed.clear();
+    this.pressed.set(pitch, time);
+    if (step.some(p => !this.pressed.has(p))) return isApart ? {isRight: false, pitch, isApart} : null;
+    this.pressed.clear();
+    this.at++;
+    return {isRight: true, pitch: step[0]};
   }
 
   /** Counts the frames that show each note of the step. Notes of one step can come in several plucks */
