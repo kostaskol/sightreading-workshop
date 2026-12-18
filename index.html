@@ -201,6 +201,11 @@
             </button>
             <p popover id="about"></p>
           </div>
+          <div id="metronome" role="group" aria-label="Metronome">
+            <output id="count" aria-hidden="true"></output>
+            <button type="button" class="plain" id="tick" aria-pressed="false">Metronome</button>
+            <select id="tempo" aria-label="Tempo"></select>
+          </div>
           <button type="button" class="plain" id="listen" aria-pressed="false">Listen to me</button>
           <button type="button" class="plain" id="open-setup">Practice setup</button>
           <div id="coach" hidden>
