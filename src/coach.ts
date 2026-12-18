@@ -13,7 +13,7 @@ const text = find('#coach-text');
 const bar = find('#level div');
 const inputs = find<HTMLSelectElement>('#inputs');
 const again = find('#again');
-const byEar = find<HTMLInputElement>('#by-ear');
+const pace = find('#pace');
 const checkDelay = find('#delay');
 
 /** A screen can draw more often than the ear needs. */
@@ -543,7 +543,7 @@ export function stopCoach() {
 
 /** Whether the coach keeps time with a line, so the clicks belong to it */
 /** Whether the coach checks only the notes and waits for each one */
-export const ignoresRhythm = () => mode === 'wait';
+export const isAtOwnPace = () => mode === 'wait';
 
 export const isPlayingAlong = () => mode === 'along' && !!run && !run.isOver;
 
@@ -560,9 +560,9 @@ export function initCoach(onResize: () => void, clicks: Band) {
   try {
     if (localStorage.getItem(MODE) === 'wait') mode = 'wait';
   } catch {}
-  byEar.checked = mode === 'wait';
-  byEar.addEventListener('change', () => {
-    mode = byEar.checked ? 'wait' : 'along';
+  pace.querySelector<HTMLInputElement>(`[value='${mode}']`)!.checked = true;
+  pace.addEventListener('change', event => {
+    mode = (event.target as HTMLInputElement).value === 'wait' ? 'wait' : 'along';
     try {
       localStorage.setItem(MODE, mode);
     } catch {}

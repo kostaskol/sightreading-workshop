@@ -40,7 +40,7 @@ Every piece is planned from hand positions first and written to the published si
 - A changed level is the player's own mix. It survives a new level, and each instrument keeps its own.
 - The app can listen through a microphone, an audio interface or a MIDI keyboard, on piano and guitar. The main
   mode is Play along: after a count-in, a line moves at the tempo and the app marks each note right, early, late
-  or missed. "Ignore rhythm" instead waits for the notes of each step and does not check rhythm. The sound never
+  or missed. "At my pace" instead waits for the notes of each step and does not check rhythm. The sound never
   leaves the browser.
 - The address holds the settings and the piece, so Back, reload and shared links work.
 - Client-side only, served as static files from Docker. The notation is drawn by abcjs.

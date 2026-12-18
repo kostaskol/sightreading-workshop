@@ -1,7 +1,7 @@
 import abcjs, {type AbsoluteElement, type TuneObject, type VoiceItemNote} from 'abcjs';
 import {fillPages, fitSheet, toAbc} from './abc.ts';
 import {leewayOf} from './along.ts';
-import {ignoresRhythm, initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
+import {isAtOwnPace, initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
 import {stepsOf, type Step} from './follow.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
@@ -712,7 +712,7 @@ follow.addEventListener('change', () => {
   moveWithClicks(follow.checked ? lineStart : null);
 });
 find('#again').addEventListener('click', () => {
-  if (isTicking && ignoresRhythm()) void startTicking();
+  if (isTicking && isAtOwnPace()) void startTicking();
 });
 
 initCoach(redraw, {

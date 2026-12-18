@@ -71,7 +71,7 @@ The app does not write tablature, harmonics, slurs or barre chords.
 
 Press the microphone button above the music, then Start, and play with the line. This is "Play along" (below).
 
-To go at your own pace, turn on "Ignore rhythm" in the strip above the music. The app waits for the blue notes and
+To go at your own pace, choose "At my pace" in the strip above the music. The app waits for the blue notes and
 goes on when you play them. Notes turn green if you get them right the first time, and red if you play another note
 first. Pages turn by themselves. Start over shows after your first note.
 
@@ -97,7 +97,7 @@ first. Pages turn by themselves. Start over shows after your first note.
 
 #### Play along
 
-Play along is on while "Ignore rhythm" is off. Press Start. After one bar of clicks
+Play along is "In time", the default in the strip above the music. Press Start. After one bar of clicks
 a line moves through the music at the tempo of the metronome menu, and the music goes on whether you play or not.
 
 - Notes on time turn green. Notes that are early or late turn amber, with a small triangle above them that points

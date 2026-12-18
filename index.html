@@ -242,15 +242,15 @@
             <button type="button" class="plain" id="delay" hidden>Check delay</button>
             <select id="inputs" aria-label="Input"></select>
             <div class="titled">
-              <label class="switch">
-                <input type="checkbox" role="switch" id="by-ear" />
-                Ignore rhythm
-              </label>
+              <div class="segmented" id="pace" role="radiogroup" aria-label="Timing">
+                <label><input type="radio" name="pace" value="along" checked />In time</label>
+                <label><input type="radio" name="pace" value="wait" />At my pace</label>
+              </div>
               <div class="info">
-                <button type="button" popovertarget="rhythm-tip" aria-label="About ignore rhythm"></button>
-                <p popover class="tip" id="rhythm-tip">
-                  Off: after one bar of clicks, a line moves through the music. Play with it. Each note must be the
-                  right note at the right time. On: only the notes count. The music waits for you.
+                <button type="button" popovertarget="pace-tip" aria-label="About timing"></button>
+                <p popover class="tip" id="pace-tip">
+                  In time: after one bar of clicks, a line moves through the music. Play with it. Each note must be
+                  right and on time. At my pace: only the notes count. The music waits for you.
                 </p>
               </div>
             </div>
