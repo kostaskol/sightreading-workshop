@@ -19,13 +19,16 @@ interface Sound {
   spread?: number;
   /** How far stiff strings, as on a piano, push the partials sharp */
   stiff?: number;
+  /** How fast the higher partials get weaker. 2 is close to a piano */
+  fade?: number;
 }
 
 /**
  * Notes that ring on, like open strings. Each one is a sum of fading partials with a short noise at the start
  * The notes of one step start together
  */
-function play(steps: number[][], {gap, loudness = 0.3, hiss = 0.001, spread = 0, stiff = 0}: Sound): Float32Array {
+function play(steps: number[][], options: Sound): Float32Array {
+  const {gap, loudness = 0.3, hiss = 0.001, spread = 0, stiff = 0, fade = 1} = options;
   const random = new Random(1);
   const sound = new Float32Array(RATE * (gap * steps.length + 1)).map(() => (random.next() - 0.5) * hiss);
   const notes = steps.flatMap((step, i) => step.map((pitch, j) => ({pitch, at: 0.5 + i * gap + j * spread})));
@@ -39,7 +42,7 @@ function play(steps: number[][], {gap, loudness = 0.3, hiss = 0.001, spread = 0,
       const t = (s - start) / RATE;
       for (let n = 1; n <= 10 && n * hz < 8000; n++) {
         const partial = n * hz * Math.sqrt(1 + stiff * n * n);
-        sound[s] += (loudness * Math.sin(2 * Math.PI * partial * t) * Math.exp(-t * (1.5 + n * 0.8))) / n;
+        sound[s] += (loudness * Math.sin(2 * Math.PI * partial * t) * Math.exp(-t * (1.5 + n * 0.8))) / n ** fade;
       }
       sound[s] += loudness * (random.next() - 0.5) * Math.exp(-t * 400);
     }
@@ -129,10 +132,17 @@ test('listening: a chord with a note left out waits for that note', () => {
   assert.equal(verdicts.length, 1);
 });
 
-test('listening: a chord does not pass on notes that still ring from the step before', () => {
+test('listening: a note that still rings from the step before counts in a chord without being played again', () => {
   const steps = [[48, 52, 55], [48, 52, 57]];
-  assert.equal(judge(play([[48, 52, 55], [57]], {gap: 0.5}), steps).follower.at, 1);
+  assert.equal(judge(play([[48, 52, 55], [57]], {gap: 0.5}), steps).follower.at, 2);
   assert.equal(judge(play(steps, {gap: 0.5}), steps).follower.at, 2);
+});
+
+test('listening: a chord passes when its upper note starts on a weak partial of a lower note', () => {
+  for (const chord of [[48, 72], [50, 74], [50, 78], [47, 50, 78]]) {
+    const steps = [[60], chord];
+    assert.equal(judge(play(steps, {gap: 0.6, stiff: 0.0003, fade: 2}), steps).follower.at, 2, `${chord}`);
+  }
 });
 
 test('listening: the notes of a chord can come one after another', () => {

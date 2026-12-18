@@ -30,8 +30,6 @@ const TOP = 5000;
 /** Partials that can belong to a note, and the ones that should all be there. */
 const PARTIALS = 15;
 const EXPECTED = 8;
-/** A note needs a partial of its own among this many of its lowest ones to show beside a lower note */
-const OWN = 4;
 /** How far a partial may be out of tune. */
 const CENTS = 40;
 
@@ -253,18 +251,16 @@ export function explain(peaks: Peak[], pitches: number[]): {share: number; compl
   bases.forEach((base, i) => {
     let present = 0;
     let all = 0;
-    let lowest = Infinity;
     for (let n = 1; n <= EXPECTED; n++) {
       // A partial that another pitch has too proves nothing about this pitch
       if (n * base > TOP || bases.some((other, j) => j !== i && partialOf(n * base, other))) continue;
-      lowest = Math.min(lowest, n);
       all += 1 / Math.sqrt(n);
       present += Math.min(1, (10 * partials[i][n]) / largest) / Math.sqrt(n);
     }
-    // shortcut: a note whose strong partials all belong to a lower note, such as its octave, is as complete as
-    // that lower note, upgrade when players get such steps right without the upper note
+    // shortcut: a note that starts on a partial of a lower note, such as its octave, is as complete as that
+    // lower note, upgrade when players get such steps right without the upper note
     const lower = bases.findIndex(other => other < base && partialOf(base, other));
-    complete.push(lowest > OWN && lower >= 0 ? complete[lower] : largest ? present / all : 0);
+    complete.push(lower >= 0 ? complete[lower] : largest && all ? present / all : 0);
   });
   return {share: explained / (total || 1), complete, rest};
 }

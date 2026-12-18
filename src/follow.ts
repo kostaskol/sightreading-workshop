@@ -146,8 +146,11 @@ export class Follower {
     const isReplay = pluck.snapped && pluck.age > 0.1 && pluck.growth < NEW && step.every(isRinging);
     if (isAll || isReplay) {
       this.misses = 0;
+      // shortcut: a note that still rings counts beside notes that show, also when it was not played again,
+      // upgrade when the ear can tell that the note still sounds
+      const isHeld = (pitch: number) => pluck.snapped && isRinging(pitch) && complete.some(c => c > SHOWS);
       step.forEach((pitch, i) => {
-        if (complete[i] > SHOWS || isReplay) this.shown.set(pitch, (this.shown.get(pitch) ?? 0) + 1);
+        if (complete[i] > SHOWS || isReplay || isHeld(pitch)) this.shown.set(pitch, (this.shown.get(pitch) ?? 0) + 1);
       });
       if (step.some(pitch => (this.shown.get(pitch) ?? 0) < AGREE)) return null;
       this.judged = pluck.id;

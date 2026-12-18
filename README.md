@@ -70,8 +70,9 @@ you get them right the first time, and red if you play another note first. Pages
   step when their notes start together.
 - You can play the notes of a chord together or one after another. The app waits until it has heard all of them.
 - It checks the pitch and the octave. It does not check the rhythm, the hand, the string or the finger.
-- It cannot check a note on its own when a lower note of the same step hides it, such as the same note an octave
-  lower. That note passes with the lower one, and a wrong note an octave above a right one passes too.
+- It cannot check a note on its own when the note sits on an overtone of a lower note of the same step, such as
+  its octave or the fifth above that. That note passes with the lower one, and a wrong note there passes too.
+- A note that still rings from the last 3 seconds passes in a chord without being played again.
 - A step that you play again while all its notes still ring passes when only part of it sounds.
 - It is least sure about the lowest notes and about notes faster than about 4 a second.
 - If the app does not go on, let the notes fade and play the step again.
