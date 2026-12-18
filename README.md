@@ -69,8 +69,11 @@ The app does not write tablature, harmonics, slurs or barre chords.
 
 #### Listen to me
 
-Press "Listen to me" and play. The app waits for the blue notes and goes on when you play them. Notes turn green if
-you get them right the first time, and red if you play another note first. Pages turn by themselves.
+Press "Listen to me", then Start, and play with the line. This is "Play along" (below).
+
+To go at your own pace, choose "Wait for me" in the strip above the music. The app waits for the blue notes and
+goes on when you play them. Notes turn green if you get them right the first time, and red if you play another note
+first. Pages turn by themselves. Start over shows after your first note.
 
 - It works on piano and guitar, for single notes and for notes that sound together. Both hands on piano count as one
   step when their notes start together.
@@ -94,7 +97,7 @@ you get them right the first time, and red if you play another note first. Pages
 
 #### Play along
 
-Choose "Play along" instead of "Wait for me" in the strip above the music, then press Start. After one bar of clicks
+Play along is the first choice in the strip above the music. Press Start. After one bar of clicks
 a line moves through the music at the tempo of the metronome menu, and the music goes on whether you play or not.
 
 - Notes on time turn green. Notes that are early or late turn amber, with a small triangle above them that points

@@ -165,6 +165,14 @@ select:hover,
   border-color: var(--blue);
 }
 
+/* Outlined, so that New piece stays the one filled blue button. */
+.plain.main {
+  padding: 0 22px;
+  font-weight: 600;
+  color: var(--blue-dark);
+  border: 2px solid var(--blue);
+}
+
 .chips label,
 fieldset label {
   display: flex;

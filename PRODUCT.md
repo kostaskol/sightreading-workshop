@@ -38,9 +38,10 @@ Every piece is planned from hand positions first and written to the published si
   the last choices for each instrument. Nothing else is stored.
 - Long pieces are split into pages that one tap, the arrow keys or a pedal can turn. On a phone they scroll.
 - A changed level is the player's own mix. It survives a new level, and each instrument keeps its own.
-- The app can listen through a microphone, an audio interface or a MIDI keyboard, on piano and guitar. It waits
-  for the notes of each step, single or together, and marks them right or wrong. It does not check rhythm. The
-  sound never leaves the browser.
+- The app can listen through a microphone, an audio interface or a MIDI keyboard, on piano and guitar. The main
+  mode is Play along: after a count-in, a line moves at the tempo and the app marks each note right, early, late
+  or missed. "Wait for me" instead waits for the notes of each step and does not check rhythm. The sound never
+  leaves the browser.
 - The address holds the settings and the piece, so Back, reload and shared links work.
 - Client-side only, served as static files from Docker. The notation is drawn by abcjs.
 - A metronome clicks on each beat, louder on beat 1. Its first bar is a count-in, and each new piece or Start over

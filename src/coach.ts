@@ -60,7 +60,7 @@ let playhead = new Playhead([], []);
 
 /** Wait for each note, or keep time with a line that moves on */
 type Mode = 'wait' | 'along';
-let mode: Mode = 'wait';
+let mode: Mode = 'along';
 
 /** A time through the piece with the line */
 interface Run {
@@ -135,10 +135,16 @@ function restart() {
   if (mic || keys) say(ready());
   paint();
   revealNext();
+  showButtons();
 }
 
 function showButtons() {
-  again.textContent = mode === 'wait' || (run && !run.isOver) ? 'Start over' : 'Start';
+  const isWaiting = mode === 'wait' || (run && !run.isOver);
+  const hasProgress = follower.at > 0 || follower.missed.size > 0;
+  again.textContent = isWaiting ? 'Start over' : 'Start';
+  again.classList.toggle('main', !isWaiting);
+  // Waiting for the first note, there is nothing to start over.
+  again.hidden = !!(mic || keys) && mode === 'wait' && !hasProgress;
   checkDelay.hidden = mode !== 'along' || !(mic || keys);
 }
 
@@ -342,6 +348,7 @@ function react(verdict: Verdict | null) {
     say(`Finished. ${notes.length - missed.size} of ${notes.length} right the first time.`);
   }
   paint();
+  showButtons();
 }
 
 function listen(open: Mic) {
@@ -546,7 +553,7 @@ export function stopPlayAlong() {
 export function initCoach(onResize: () => void, clicks: Band) {
   band = clicks;
   try {
-    if (localStorage.getItem(MODE) === 'along') mode = 'along';
+    if (localStorage.getItem(MODE) === 'wait') mode = 'wait';
   } catch {}
   modes.value = mode;
   modes.addEventListener('change', () => {
