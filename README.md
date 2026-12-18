@@ -75,7 +75,8 @@ To go at your own pace, choose "At my pace" in the strip above the music. The ap
 goes on when you play them. Notes turn green if you get them right the first time, and red if you play another note
 first. Pages turn by themselves. Start over shows after your first note.
 
-Problems with the input, such as a blocked microphone, show under the input list.
+The button at the end of the strip names the input, such as "Microphone". Press it to choose another input, such as
+a MIDI keyboard. Problems with the input, such as a blocked microphone, show under the strip and turn it red.
 
 - It works on piano and guitar, for single notes and for notes that sound together. Both hands on piano count as one
   step when their notes start together.
@@ -113,8 +114,11 @@ a line moves through the music at the tempo of the metronome menu, and the music
 - It checks when notes start, not how long you hold them.
 - The clicks stop after the count-in, unless the metronome is on. A microphone can hear the clicks, so use
   headphones or an audio interface when the metronome is on.
-- "Check delay" opens a window that measures how late your input hears notes: play any note on each click after
-  the first four. The result is kept for each input. Without it, the app uses the delay that the browser reports.
+- "Calibrate", in the input window, measures how late your input hears notes: play any note on
+  each click, starting whenever you like. The first two notes do not count. The result is kept for each input.
+  Without it, the app uses the delay that the browser reports.
+- If most of your right notes are early or late by about the same amount, the app offers to calibrate once. It does
+  not stop the music.
 - Changing the tempo stops the line. Press Start again.
 
 [pitchy](https://github.com/ianprime0509/pitchy) and [fft.js](https://github.com/indutny/fft.js) do the sound analysis.

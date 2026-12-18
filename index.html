@@ -240,8 +240,13 @@
             <output id="heard" aria-live="polite" hidden></output>
             <span class="spacer"></span>
             <button type="button" class="plain" id="again">Start over</button>
-            <button type="button" class="plain" id="delay" hidden>Check delay</button>
-            <select id="inputs" aria-label="Input"></select>
+            <div popover="manual" class="tip" id="delay-hint" role="status">
+              <p id="delay-hint-text"></p>
+              <div class="line">
+                <button type="button" class="plain" id="delay-hint-close">Not now</button>
+                <button type="button" class="plain main" id="delay-hint-check">Calibrate</button>
+              </div>
+            </div>
             <div class="titled">
               <div class="segmented" id="pace" role="radiogroup" aria-label="Timing">
                 <label><input type="radio" name="pace" value="along" checked />In time</label>
@@ -249,13 +254,23 @@
               </div>
               <div class="info">
                 <button type="button" popovertarget="pace-tip" aria-label="About timing"></button>
-                <p popover class="tip" id="pace-tip">
-                  In time: after one bar of clicks, a line moves through the music. Play with it. Each note must be
-                  right and on time. At my pace: only the notes count. The music waits for you. The sound stays on
-                  this device.
-                </p>
+                <div popover class="tip" id="pace-tip">
+                  <ul>
+                    <li>
+                      <strong>In time</strong>: after one bar of clicks, a line moves through the music. Play with it.
+                      Each note must be correct and on time.
+                    </li>
+                    <li><strong>At my pace</strong>: only the correct notes count. The music waits for you.</li>
+                  </ul>
+                </div>
               </div>
             </div>
+            <button type="button" id="sound" aria-haspopup="dialog">
+              <span id="sound-name">Microphone</span><span class="delay-value"></span>
+              <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+                <path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" stroke-width="1.5" />
+              </svg>
+            </button>
             <p id="input-error" role="alert" hidden></p>
           </div>
         </div>
@@ -281,13 +296,18 @@
           </div>
         </div>
       </main>
-      <dialog id="delay-check" aria-labelledby="delay-title">
-        <h2 id="delay-title">Check delay</h2>
-        <p id="delay-text"></p>
-        <div class="line">
-          <button type="button" class="plain" id="delay-close">Close</button>
-          <button type="button" class="plain main" id="delay-again" hidden>Try again</button>
+      <dialog id="sound-setup" aria-labelledby="sound-title">
+        <div class="line" id="sound-head">
+          <h2 id="sound-title">Sound input</h2>
+          <button type="button" class="plain" id="sound-close" aria-label="Close">×</button>
         </div>
+        <select id="inputs" aria-label="Input" aria-describedby="setup-error"></select>
+        <p id="setup-error" hidden></p>
+        <div class="line" id="delay-row">
+          <span class="delay-value"></span>
+          <button type="button" class="soft" id="delay">Calibrate</button>
+        </div>
+        <p id="delay-text" role="status" hidden></p>
       </dialog>
     </div>
     <script type="module" src="/src/main.ts"></script>

@@ -1,4 +1,4 @@
-import {EAR_DELAY, PlayAlong, type Hit} from './along.ts';
+import {EAR_DELAY, PlayAlong, steadyGap, type Hit} from './along.ts';
 import {audioContext, heardAt, knownDelay} from './audio.ts';
 import {Ear, type Pluck} from './ear.ts';
 import {Follower, keyOf, type Verdict} from './follow.ts';
@@ -15,13 +15,14 @@ const bar = find('#level div');
 const inputError = find('#input-error');
 const result = find('#result');
 const resultText = find('#result-text');
-const dialog = find<HTMLDialogElement>('#delay-check');
-const dialogText = find('#delay-text');
-const dialogAgain = find('#delay-again');
+const delayText = find('#delay-text');
 const inputs = find<HTMLSelectElement>('#inputs');
 const again = find('#again');
 const pace = find('#pace');
 const checkDelay = find('#delay');
+const sound = find('#sound');
+const setup = find<HTMLDialogElement>('#sound-setup');
+const hint = find('#delay-hint');
 
 /** A screen can draw more often than the ear needs. */
 const PAUSE = 0.012;
@@ -79,7 +80,12 @@ interface Run {
   /** The step that was last brought into view */
   shown: number;
   isOver: boolean;
+  /** How far each right note was from its time, in the order played */
+  offsets: number[];
 }
+
+/** The delay hint shows once a visit, so that it cannot nag */
+let hinted = false;
 
 let run: Run | null = null;
 /** Clicks to play along with, and the notes heard, to measure the delay of the input */
@@ -94,8 +100,6 @@ let mic: Mic | null = null;
 let keys: MIDIAccess | null = null;
 /** Sound time of the latest samples, so that a new attempt ignores notes that still ring. */
 let now = -Infinity;
-/** A picker with nothing else to pick only adds noise. */
-const showInputs = (current: string) => (inputs.hidden = ![...inputs.options].some(o => o.value !== current));
 
 /** Counts starts and stops, so that a slow permission prompt cannot switch on a coach that is off again. */
 let session = 0;
@@ -118,13 +122,17 @@ function showProblem(message: string, isWarning = false) {
   inputError.textContent = message;
   inputError.classList.toggle('warning', isWarning);
   inputError.hidden = false;
+  sound.classList.toggle('problem', !isWarning);
   inputs.ariaInvalid = `${!isWarning}`;
+  Object.assign(find('#setup-error'), {textContent: message, hidden: isWarning});
 }
 
 function clearProblem() {
   inputError.hidden = true;
   inputError.textContent = '';
+  sound.classList.remove('problem');
   inputs.ariaInvalid = null;
+  find('#setup-error').hidden = true;
 }
 
 function showResult(...parts: [text: string, grade: Grade][]) {
@@ -177,12 +185,18 @@ function showButtons() {
   again.classList.toggle('main', !isWaiting);
   // Waiting for the first note, there is nothing to start over.
   again.hidden = !!(mic || keys) && mode === 'wait' && !hasProgress;
-  checkDelay.hidden = mode !== 'along' || !(mic || keys);
+  const hasDelay = mode === 'along' && !!(mic || keys);
+  const id = inputId();
+  const delay = `Delay: ${isMeasured(id) ? `${Math.round(delayOf(id) * 1000)} ms` : 'auto'}`;
+  find('#delay-row').hidden = !hasDelay;
+  document.querySelectorAll('.delay-value').forEach(value => (value.textContent = hasDelay ? delay : ''));
+  find('#sound-name').textContent = inputs.selectedOptions[0]?.text ?? 'Microphone';
 }
 
 /** Ends a run or a delay check, and the clicks that came with it */
 function stopRun() {
   const wasBusy = run || checking;
+  if (checking) showCheck('', 'Calibrate');
   runs++;
   run = null;
   checking = null;
@@ -206,7 +220,7 @@ async function startRun() {
   const due = sheet.ticks.map(t => first + t * tick);
   const delay = delayOf(inputId());
   run = {along: new PlayAlong(sheet.steps, due.map(t => t + delay), sheet.leeway), due, beat: tick * QUARTER, shown: -1,
-    isOver: false};
+    isOver: false, offsets: []};
   showButtons();
   paint();
   if (!mic) loop = requestAnimationFrame(onFrame);
@@ -224,7 +238,8 @@ function follow(time: number, pluck: Pluck | null) {
   if (checking) {
     if (pluck && pluck.id !== lastPluck) checking.heard.push(time - pluck.age - EAR_DELAY);
     if (pluck) lastPluck = pluck.id;
-    if (checking.clicks.length && time > checking.clicks.at(-1)! + 0.6) endCheck();
+    const isDone = checkDelays(checking).length >= MEASURED;
+    if (checking.clicks.length && (isDone || time > checking.clicks.at(-1)! + 0.6)) endCheck();
     return;
   }
   if (!run || run.isOver) return;
@@ -300,41 +315,75 @@ function answer(hit: Hit | null) {
   if (!hit) return;
   const isOff = hit.timing === 'early' || hit.timing === 'late';
   showHeard(hit.pitch, !hit.isRight || hit.isApart ? 'wrong' : isOff ? 'off-time' : 'right');
+  if (hit.offset !== undefined && run) {
+    run.offsets.push(hit.offset);
+    hintDelay(run.offsets, run.along.leewayAt(hit.step));
+  }
   paint();
 }
 
-/** Clicks 12 times at 80 a minute. The notes played on the last 8 show how late the input hears them */
+/** Offers the delay check when the notes keep the same gap from their times. Keys are exact, so not for MIDI */
+function hintDelay(offsets: number[], leeway: number) {
+  const id = inputId();
+  if (hinted || id === MIDI || isMeasured(id)) return;
+  const gap = steadyGap(offsets, leeway);
+  if (gap === null) return;
+  hinted = true;
+  const ms = Math.round(Math.abs(gap) * 1000);
+  find('#delay-hint-text').textContent =
+    `Your notes are about ${ms} ms ${gap > 0 ? 'late' : 'early'} each time. ` +
+    'The delay of your input can cause this. Calibrate it first.';
+  hint.showPopover();
+}
+
+/** Notes on the clicks that the delay check needs */
+const MEASURED = 8;
+/** The first notes on the clicks answer the clicks before the player finds the beat, so they come late. */
+const WARM_UP = 2;
+
+/** How late each note on a click came, after the warm-up notes, in the order of the clicks */
+function checkDelays({clicks, heard}: {clicks: number[]; heard: number[]}): number[] {
+  return clicks.flatMap(click => {
+    const near = heard.filter(t => Math.abs(t - click) < 0.3).sort((a, b) => Math.abs(a - click) - Math.abs(b - click));
+    return near.length ? [near[0] - click] : [];
+  }).slice(WARM_UP);
+}
+
+/** Clicks at 80 a minute until enough notes land on them, so the player can start on any click */
 async function startCheck() {
   stopRun();
-  dialogText.textContent = 'Play any note on each click after the first 4.';
-  dialogAgain.hidden = true;
-  if (!dialog.open) dialog.showModal();
+  hint.hidePopover();
+  showCheck('Play any note on each click. Start when you are ready.', '');
+  if (!setup.open) setup.showModal();
   const mine = runs;
   const gap = 0.75;
   // Set before the clicks start, so that closing the dialog stops them.
   checking = {clicks: [], heard: []};
-  const first = await band.clicks(12, gap);
+  const count = 20;
+  const first = await band.clicks(count, gap);
   if (first === null || mine !== runs || !checking) return;
-  checking.clicks = Array.from({length: 8}, (_, i) => first + (i + 4) * gap);
+  checking.clicks = Array.from({length: count}, (_, i) => first + i * gap);
   if (!mic) loop = requestAnimationFrame(onFrame);
 }
 
 function endCheck() {
   if (!checking) return;
-  const {clicks, heard} = checking;
+  const delays = checkDelays(checking).sort((a, b) => a - b);
   stopRun();
-  const delays = clicks.flatMap(click => {
-    const near = heard.filter(t => Math.abs(t - click) < 0.3).sort((a, b) => Math.abs(a - click) - Math.abs(b - click));
-    return near.length ? [near[0] - click] : [];
-  }).sort((a, b) => a - b);
   if (delays.length < 5) {
-    dialogText.textContent = 'Too few notes landed on the clicks.';
-    dialogAgain.hidden = false;
+    showCheck('Too few notes landed on the clicks.', 'Try again');
     return;
   }
   const delay = Math.max(0, Math.min(0.4, delays[Math.floor(delays.length / 2)]));
   rememberDelay(inputId(), delay);
-  dialogText.textContent = `Your input is ${Math.round(delay * 1000)} ms late. The timing now allows for that.`;
+  showButtons();
+  showCheck(`Your input is ${Math.round(delay * 1000)} ms late. The timing now allows for that.`, 'Calibrate again');
+}
+
+/** Shows the state of the delay check. An empty label hides the button while the clicks go */
+function showCheck(text: string, label: string) {
+  Object.assign(delayText, {textContent: text, hidden: !text});
+  Object.assign(checkDelay, {textContent: label, hidden: !label});
 }
 
 function revealNext() {
@@ -364,7 +413,9 @@ function react(verdict: Verdict | null) {
   const {at, notes, missed} = follower;
   showHeard(verdict.pitch, verdict.isRight && !verdict.isApart ? 'right' : 'wrong');
   if (verdict.isRight && at < notes.length) revealNext();
-  else if (at === notes.length) showResult([`${notes.length - missed.size} of ${notes.length} right the first time`, 'right']);
+  else if (at === notes.length) {
+    showResult([`${notes.length - missed.size} of ${notes.length} right the first time`, 'right']);
+  }
   paint();
   showButtons();
 }
@@ -407,7 +458,7 @@ async function fillInputs(current: string, mine = session) {
   if ('requestMIDIAccess' in navigator) options.push(new Option('MIDI keyboard', MIDI));
   inputs.replaceChildren(...options);
   inputs.value = current;
-  showInputs(current);
+  showButtons();
 }
 
 const STORED = 'sound-input';
@@ -422,6 +473,14 @@ function delayOf(id: string): number {
   } catch {}
   // A keyboard sends its keys at once. A sound input hears a note after the clicks have reached the player.
   return id === MIDI ? 0 : knownDelay() + 0.01;
+}
+
+function isMeasured(id: string): boolean {
+  try {
+    return id in JSON.parse(localStorage.getItem(DELAYS) ?? '{}');
+  } catch {
+    return false;
+  }
 }
 
 function rememberDelay(id: string, delay: number) {
@@ -466,6 +525,7 @@ function closeMic() {
     for (const input of keys.inputs.values()) input.onmidimessage = null;
   }
   keys = null;
+  hint.hidePopover();
   bar.style.scale = '0 1';
   level.hidden = false;
   heard.hidden = true;
@@ -477,7 +537,7 @@ function closeMic() {
 async function start(id = recallInput(), isSwitch = false) {
   closeMic();
   const mine = session;
-  showInputs(id ?? '');
+  inputs.value = id ?? '';
   // Keys are exact, so loudness says nothing.
   level.hidden = id === MIDI;
   if (id === MIDI) {
@@ -589,11 +649,24 @@ export function initCoach(onResize: () => void, clicks: Band) {
     restart();
   });
   checkDelay.addEventListener('click', () => void startCheck());
-  dialogAgain.addEventListener('click', () => void startCheck());
-  find('#delay-close').addEventListener('click', () => dialog.close());
+  sound.addEventListener('click', () => setup.showModal());
+  find('#sound-close').addEventListener('click', () => setup.close());
+  find('#delay-hint-check').addEventListener('click', () => {
+    hint.hidePopover();
+    void startCheck();
+  });
+  find('#delay-hint-close').addEventListener('click', () => hint.hidePopover());
   // Closing ends the clicks of a check that is still going.
-  dialog.addEventListener('close', () => {
+  setup.addEventListener('close', () => {
     if (checking) stopRun();
+    showCheck('', 'Calibrate');
+  });
+  // A click on the backdrop lands on the dialog itself, outside its box.
+  setup.addEventListener('click', event => {
+    const box = setup.getBoundingClientRect();
+    const isInside = event.clientX >= box.left && event.clientX <= box.right &&
+      event.clientY >= box.top && event.clientY <= box.bottom;
+    if (event.target === setup && !isInside) setup.close();
   });
   find('#result-close').addEventListener('click', () => (result.hidden = true));
   button.addEventListener('click', () => setOn(!isOn()));

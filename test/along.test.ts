@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {leewayOf, PlayAlong, secondsOf, type Hit} from '../src/along.ts';
+import {leewayOf, PlayAlong, secondsOf, steadyGap, type Hit} from '../src/along.ts';
 import {Ear} from '../src/ear.ts';
 import {Random} from '../src/random.ts';
 import {QUARTER} from '../src/theory.ts';
@@ -119,4 +119,16 @@ test('play along: the leeway shrinks between notes that are close together', () 
   assert.ok(Math.abs(along.leewayAt(1) - 0.35 * 0.125) < 1e-9);
   assert.ok(along.leewayAt(2) >= 0.04);
   assert.ok(leewayOf(0) > leewayOf(8));
+});
+
+test('play along: a steady gap shows when most notes are off by about the same amount', () => {
+  assert.equal(steadyGap([0.18, 0.2, 0.16, 0.22, 0.19, 0.21, 0.19], 0.12), 0.19);
+  assert.equal(steadyGap([-0.2, -0.18, -0.22, -0.19, -0.21, -0.2], 0.12), -0.2);
+});
+
+test('play along: no steady gap from few, small or scattered offsets', () => {
+  assert.equal(steadyGap([0.2, 0.2, 0.2], 0.12), null);
+  assert.equal(steadyGap([0.02, -0.03, 0.05, 0.01, -0.02, 0.04], 0.12), null);
+  assert.equal(steadyGap([0.2, -0.2, 0.25, -0.15, 0.3, -0.25], 0.12), null);
+  assert.equal(steadyGap([0.15, 0.4, 0.25, 0.6, 0.2, 0.5, 0.3], 0.12), null);
 });

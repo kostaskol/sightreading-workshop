@@ -576,12 +576,65 @@ main {
 }
 
 #inputs {
-  max-width: min(300px, 100%);
+  width: 100%;
+  margin-top: 16px;
   text-overflow: ellipsis;
+}
+
+#delay-row {
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+  color: var(--quiet);
 }
 
 #inputs[aria-invalid='true'] {
   border-color: #b91c1c;
+}
+
+/* A tint sets it apart from Close and from the one filled button. */
+.soft {
+  padding: 0 16px;
+  font-weight: 600;
+  color: var(--blue-dark);
+  background: #eff4ff;
+  border: 0;
+}
+
+.soft:hover {
+  background: #dbe6fe;
+}
+
+#pace-tip ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 18px;
+  font-weight: 400;
+}
+
+#delay-text {
+  margin: 12px 0 0;
+}
+
+dialog #setup-error {
+  margin: 8px 0 0;
+  color: #b91c1c;
+}
+
+#sound-head {
+  justify-content: space-between;
+  align-items: center;
+  margin: -8px -8px 0 0;
+}
+
+#sound svg {
+  flex: none;
+  margin-left: 6px;
+}
+
+#sound.problem {
+  color: #b91c1c;
 }
 
 #input-error {
@@ -665,7 +718,8 @@ main {
   color: #b91c1c;
 }
 
-#result-close {
+#result-close,
+#sound-close {
   width: 36px;
   height: 36px;
   padding: 0;
@@ -673,7 +727,7 @@ main {
   border: 0;
 }
 
-#delay-check {
+dialog {
   width: min(440px, 100vw - 2 * var(--gutter));
   padding: 24px;
   color: inherit;
@@ -683,16 +737,17 @@ main {
   box-shadow: 0 8px 24px rgb(17 24 39 / 18%);
 }
 
-/* Covers the music: the check has nothing to do with the piece. */
-#delay-check::backdrop {
-  background: var(--page);
+/* Covers the music: the input has nothing to do with the piece. */
+dialog::backdrop {
+  background: rgb(255 255 255 / 40%);
+  backdrop-filter: blur(6px);
 }
 
-#delay-check p {
+dialog p {
   margin: 12px 0 20px;
 }
 
-#delay-check .line {
+dialog .line {
   justify-content: flex-end;
 }
 
@@ -738,6 +793,50 @@ h1 {
   color: var(--quiet);
   background: none;
   border: 0;
+}
+
+#sound {
+  display: inline-flex;
+  align-items: center;
+  max-width: min(340px, 100%);
+  height: 44px;
+  margin-left: 4px;
+  padding: 0 4px 0 14px;
+  color: var(--quiet);
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--edge);
+  border-radius: 0;
+  white-space: nowrap;
+  anchor-name: --sound;
+}
+
+#sound-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#sound .delay-value:not(:empty)::before {
+  content: '·';
+  margin: 0 8px;
+}
+
+#sound:hover {
+  color: var(--blue);
+}
+
+#delay-hint {
+  position-anchor: --sound;
+}
+
+#delay-hint p {
+  margin: 0 0 12px;
+}
+
+#delay-hint .line {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .info > button:hover,
@@ -1072,6 +1171,12 @@ h1 {
   #listen {
     grid-area: 2 / 4;
     margin-top: 8px;
+  }
+
+  #sound {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
   }
 
   #count {

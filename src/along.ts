@@ -26,6 +26,27 @@ export const secondsOf = (ticks: readonly number[], tempo: number) => ticks.map(
 
 export type Timing = 'on-time' | 'early' | 'late';
 
+/** Right notes needed before a gap can count as steady */
+const ENOUGH = 6;
+/** Share of the notes that must be off on the same side */
+const SAME_SIDE = 0.8;
+
+const median = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+
+/**
+ * The gap, in seconds, when most notes miss their time by about the same amount on the same side.
+ * A steady gap points to the delay of the input more than to the player. Null when there is none
+ */
+export function steadyGap(offsets: number[], leeway: number): number | null {
+  if (offsets.length < ENOUGH) return null;
+  const gap = median(offsets);
+  if (Math.abs(gap) <= leeway) return null;
+  const sameSide = offsets.filter(o => Math.sign(o) === Math.sign(gap)).length;
+  if (sameSide < offsets.length * SAME_SIDE) return null;
+  const spread = median(offsets.map(o => Math.abs(o - gap)));
+  return spread <= Math.max(0.04, Math.abs(gap) / 4) ? gap : null;
+}
+
 export interface Hit extends Verdict {
   /** The step that the verdict is about */
   step: number;
