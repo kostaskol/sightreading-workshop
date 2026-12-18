@@ -13,7 +13,7 @@ const text = find('#coach-text');
 const bar = find('#level div');
 const inputs = find<HTMLSelectElement>('#inputs');
 const again = find('#again');
-const modes = find<HTMLSelectElement>('#mode');
+const byEar = find<HTMLInputElement>('#by-ear');
 const checkDelay = find('#delay');
 
 /** A screen can draw more often than the ear needs. */
@@ -125,7 +125,7 @@ function paint() {
 const isOn = () => !strip.hidden;
 
 function ready(): string {
-  if (mode === 'along') return 'Press Start and play with the line after one bar of clicks.';
+  if (mode === 'along') return 'Press Start.';
   return follower.notes[follower.at]?.length > 1 ? 'Play the blue notes.' : 'Play the blue note.';
 }
 
@@ -542,6 +542,9 @@ export function stopCoach() {
 }
 
 /** Whether the coach keeps time with a line, so the clicks belong to it */
+/** Whether the coach checks only the notes and waits for each one */
+export const ignoresRhythm = () => mode === 'wait';
+
 export const isPlayingAlong = () => mode === 'along' && !!run && !run.isOver;
 
 /** Stops the line, for example when the tempo changes, so that the next start uses the new tempo */
@@ -557,9 +560,9 @@ export function initCoach(onResize: () => void, clicks: Band) {
   try {
     if (localStorage.getItem(MODE) === 'wait') mode = 'wait';
   } catch {}
-  modes.value = mode;
-  modes.addEventListener('change', () => {
-    mode = modes.value === 'along' ? 'along' : 'wait';
+  byEar.checked = mode === 'wait';
+  byEar.addEventListener('change', () => {
+    mode = byEar.checked ? 'wait' : 'along';
     try {
       localStorage.setItem(MODE, mode);
     } catch {}

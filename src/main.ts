@@ -1,7 +1,7 @@
 import abcjs, {type AbsoluteElement, type TuneObject, type VoiceItemNote} from 'abcjs';
 import {fillPages, fitSheet, toAbc} from './abc.ts';
 import {leewayOf} from './along.ts';
-import {initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
+import {ignoresRhythm, initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
 import {stepsOf, type Step} from './follow.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
@@ -625,16 +625,28 @@ find('details').addEventListener('toggle', event => {
   if (details.open) details.scrollIntoView({block: 'nearest'});
 });
 
-const info = find('#info');
-info.addEventListener('pointerenter', event => {
-  if (event.pointerType === 'mouse') about.showPopover();
-});
-info.addEventListener('pointerleave', event => {
-  if (event.pointerType === 'mouse') about.hidePopover();
-});
-// A mouse has already opened the text, so its click must not close it.
-info.addEventListener('click', event => {
-  if ((event as PointerEvent).pointerType === 'mouse') event.preventDefault();
+const INFO_ICON = `<svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true">
+  <circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+  <path d="M10 9v5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+  <circle cx="10" cy="6.25" r="1.1" fill="currentColor" />
+</svg>`;
+
+document.querySelectorAll<HTMLElement>('.info').forEach((info, i) => {
+  const button = info.querySelector('button')!;
+  const tip = info.querySelector<HTMLElement>('[popover]')!;
+  button.innerHTML = INFO_ICON;
+  button.style.setProperty('anchor-name', `--info-${i}`);
+  tip.style.setProperty('position-anchor', `--info-${i}`);
+  info.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'mouse') tip.showPopover();
+  });
+  info.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') tip.hidePopover();
+  });
+  // A mouse has already opened the text, so its click must not close it.
+  info.addEventListener('click', event => {
+    if ((event as PointerEvent).pointerType === 'mouse') event.preventDefault();
+  });
 });
 
 openSetup.addEventListener('click', () => goToStep(1));
@@ -700,7 +712,7 @@ follow.addEventListener('change', () => {
   moveWithClicks(follow.checked ? lineStart : null);
 });
 find('#again').addEventListener('click', () => {
-  if (isTicking && find<HTMLSelectElement>('#mode').value === 'wait') void startTicking();
+  if (isTicking && ignoresRhythm()) void startTicking();
 });
 
 initCoach(redraw, {

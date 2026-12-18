@@ -266,7 +266,11 @@ section p {
   color: var(--quiet);
 }
 
-section:has(:invalid) p {
+section p:empty {
+  display: none;
+}
+
+section:has(:invalid) p:not(.tip) {
   color: #b91c1c;
 }
 
@@ -552,6 +556,10 @@ main {
 
 #listen {
   grid-area: 1 / 4;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
 }
 
 #coach {
@@ -610,7 +618,7 @@ h1 {
   justify-self: start;
 }
 
-#info button {
+.info > button {
   display: grid;
   place-items: center;
   width: 44px;
@@ -619,15 +627,25 @@ h1 {
   color: var(--quiet);
   background: none;
   border: 0;
-  anchor-name: --info;
 }
 
-#info button:hover,
-#info:has(:popover-open) button {
+.info > button:hover,
+.info:has(:popover-open) > button {
   color: var(--blue);
 }
 
-#about {
+/* Beside a heading, the icon keeps its touch target without making the row taller. */
+.titled {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.titled .info > button {
+  margin: -10px 0;
+}
+
+.tip {
   width: min(400px, 100vw - 2 * var(--gutter));
   padding: 14px 16px;
   color: inherit;
@@ -639,8 +657,7 @@ h1 {
 
 /* No gap, so the pointer can move from the icon onto the text. */
 @supports (position-area: bottom) {
-  #about {
-    position-anchor: --info;
+  .tip {
     position-area: bottom span-right;
     position-try-fallbacks: bottom span-all;
     margin: 0;
@@ -666,9 +683,6 @@ h1 {
   padding-top: 16px;
 }
 
-#marks {
-  color: var(--quiet);
-}
 
 #pager {
   display: flex;
@@ -891,7 +905,7 @@ h1 {
   }
 
   #metronome {
-    grid-area: 2 / 1 / auto / span 2;
+    grid-area: 2 / 1 / auto / span 3;
     margin-top: 8px;
   }
 
@@ -900,7 +914,7 @@ h1 {
   }
 
   #listen {
-    grid-area: 2 / 3 / auto / span 2;
+    grid-area: 2 / 4;
     margin-top: 8px;
   }
 
