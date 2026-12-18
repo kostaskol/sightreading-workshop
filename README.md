@@ -33,7 +33,7 @@ The years of experience are estimates. ABRSM does not publish them.
 
 The app opens on "Practice setup", which has three steps: instrument, key and time, then level, then techniques.
 Press Next to continue, or "Start now" to skip the rest. The next visit starts from your last choices.
-Press "Practice setup" above the music to change them.
+Above the music, one button shows your settings, such as "Grade 2, C major, 4/4, 8 bars". Press it to change them.
 
 Open "More options" for every technique. A level is a starting point. You can select any rhythm, chord or
 left-hand pattern, and set how often the hands move. A piece uses only the techniques you select.

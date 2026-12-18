@@ -45,8 +45,10 @@ Every piece is planned from hand positions first and written to the published si
 - Client-side only, served as static files from Docker. The notation is drawn by abcjs.
 - A metronome clicks on each beat, louder on beat 1. Its first bar is a count-in, and each new piece or Start over
   counts in again. Each level has a starting tempo, which is our estimate, not from ABRSM. The player can change it.
-  A Moving line switch shows a line that moves through the music with the clicks. A tempo change counts in again,
-  so the line keeps time.
+  The tempo and a Moving line switch are in a small menu beside the metronome. The line moves through the music
+  with the clicks, in grey, so that blue keeps one meaning: a note to play. A tempo change counts in again, so the
+  line keeps time. The count-in shows as a large number over the music.
+- Above the music, one button shows the settings in a short line. It opens the setup.
 - The metronome is the only sound. No playback of the music, accounts or saved history.
 - Not affiliated with ABRSM. Do not use its branding.
 

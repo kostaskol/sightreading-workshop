@@ -87,6 +87,9 @@ let mic: Mic | null = null;
 let keys: MIDIAccess | null = null;
 /** Sound time of the latest samples, so that a new attempt ignores notes that still ring. */
 let now = -Infinity;
+/** A picker with nothing else to pick only adds noise. */
+const showInputs = (current: string) => (inputs.hidden = ![...inputs.options].some(o => o.value !== current));
+
 /** Counts starts and stops, so that a slow permission prompt cannot switch on a coach that is off again. */
 let session = 0;
 
@@ -201,13 +204,13 @@ function follow(time: number, pluck: Pluck | null) {
  * @param shown the step last brought into view
  * @returns the step now in view
  */
-function moveLine(time: number, due: number[], beat: number, shown: number): number {
+function moveLine(time: number, due: number[], beat: number, shown: number, isGuide = false): number {
   const at = due.findLastIndex(t => t <= time);
   const step = Math.max(0, at);
   const share = at < 0 ? 0 : at + 1 < due.length ? (time - due[at]) / (due[at + 1] - due[at]) : (time - due[at]) / beat;
   const ahead = share > 0.6 && at + 1 < due.length ? step + 1 : step;
   if (ahead !== shown) sheet.reveal(sheet.marks[ahead][0]);
-  playhead.show(step, share);
+  playhead.show(step, share, isGuide);
   return ahead;
 }
 
@@ -234,7 +237,7 @@ function onClick() {
   const due = sheet.ticks.map(t => clicking!.start + t * clicking!.tick);
   const beat = clicking.tick * QUARTER;
   if (time > due.at(-1)! + beat) playhead.hide();
-  else clicking.shown = moveLine(time, due, beat, clicking.shown);
+  else clicking.shown = moveLine(time, due, beat, clicking.shown, true);
 }
 
 function endRun() {
@@ -377,7 +380,7 @@ async function fillInputs(current: string, mine = session) {
   if ('requestMIDIAccess' in navigator) options.push(new Option('MIDI keyboard', MIDI));
   inputs.replaceChildren(...options);
   inputs.value = current;
-  inputs.hidden = !options.length;
+  showInputs(current);
 }
 
 const STORED = 'sound-input';
@@ -443,7 +446,7 @@ function closeMic() {
 async function start(id = recallInput(), isSwitch = false) {
   closeMic();
   const mine = session;
-  inputs.hidden = !inputs.options.length;
+  showInputs(id ?? '');
   if (id === MIDI) {
     await startKeys(mine, isSwitch);
     return;
@@ -519,7 +522,6 @@ async function startKeys(mine: number, isSwitch: boolean) {
 function setOn(isListening: boolean) {
   strip.hidden = !isListening;
   button.ariaPressed = `${isListening}`;
-  button.textContent = isListening ? 'Stop listening' : 'Listen to me';
   if (isListening) void start();
   else closeMic();
   paint();

@@ -49,6 +49,14 @@
               </div>
               <div class="chips" id="meters"></div>
             </section>
+            <section role="group" aria-labelledby="fingers-title">
+              <h2 id="fingers-title">Fingering</h2>
+              <label class="switch">
+                <input type="checkbox" role="switch" name="fingers" />
+                <span class="piano-only">Finger numbers</span>
+                <span class="guitar-only">Positions and fingers</span>
+              </label>
+            </section>
           </div>
           <div class="step" role="group" aria-label="Step 2 of 3: Level" tabindex="-1">
             <section>
@@ -156,35 +164,8 @@
             <span class="guitar-only">Guitar</span>
             sight-reading
           </strong>
-          <select name="grade" aria-label="Level"></select>
-          <span hidden id="key-label">Key</span>
-          <button
-            type="button"
-            class="picker"
-            id="key-button"
-            popovertarget="key-list"
-            aria-labelledby="key-label key-button"
-          ></button>
-          <div popover class="choices" id="key-list" role="group" aria-label="Keys to practice">
-            <p>Choose one or more</p>
-          </div>
-          <span hidden id="meter-label">Time signature</span>
-          <button
-            type="button"
-            class="picker"
-            id="meter-button"
-            popovertarget="meter-list"
-            aria-labelledby="meter-label meter-button"
-          ></button>
-          <div popover class="choices" id="meter-list" role="group" aria-label="Time signatures to practice">
-            <p>Choose one or more</p>
-          </div>
-          <select name="bars" aria-label="Length"></select>
-          <label class="switch">
-            <input type="checkbox" role="switch" name="fingers" />
-            <span class="piano-only">Finger numbers</span>
-            <span class="guitar-only">Fingering</span>
-          </label>
+          <button type="button" class="picker" id="open-setup" aria-describedby="setup-hint"></button>
+          <span hidden id="setup-hint">Opens practice setup</span>
           <div class="next"><button type="submit" id="next">New piece</button></div>
         </form>
       </header>
@@ -202,16 +183,25 @@
             <p popover id="about"></p>
           </div>
           <div id="metronome" role="group" aria-label="Metronome">
-            <output id="count" aria-hidden="true"></output>
-            <button type="button" class="plain" id="tick" aria-pressed="false">Metronome</button>
-            <select id="tempo" aria-label="Tempo"></select>
-            <label class="switch">
-              <input type="checkbox" role="switch" id="follow" />
-              Moving line
-            </label>
+            <button type="button" class="plain" id="tick" aria-pressed="false">
+              Metronome <span id="tick-tempo"></span>
+            </button>
+            <button
+              type="button"
+              class="plain"
+              id="beat-button"
+              popovertarget="beat-options"
+              aria-label="Metronome options"
+            ></button>
+            <div popover id="beat-options">
+              <label class="field">Tempo <select id="tempo"></select></label>
+              <label class="switch">
+                <input type="checkbox" role="switch" id="follow" />
+                Moving line
+              </label>
+            </div>
           </div>
           <button type="button" class="plain" id="listen" aria-pressed="false">Listen to me</button>
-          <button type="button" class="plain" id="open-setup">Practice setup</button>
           <div id="coach" hidden>
             <div id="level" aria-hidden="true"><div></div></div>
             <p id="coach-text" role="status"></p>
@@ -225,6 +215,7 @@
           </div>
         </div>
         <div class="card">
+          <output id="count" aria-hidden="true"></output>
           <div id="sheet"></div>
           <div id="foot">
             <p id="marks">

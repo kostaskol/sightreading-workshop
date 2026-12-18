@@ -79,20 +79,10 @@ select,
   border: 1px solid var(--edge);
 }
 
-/* Wide enough for every label, so the row holds still between pieces. */
-.picker {
-  min-width: 164px;
-}
-
 select:hover,
 .picker:hover {
   background-color: var(--page);
   border-color: var(--quiet);
-}
-
-.picker:has(+ :popover-open) {
-  background-color: #eff6ff;
-  border-color: var(--blue);
 }
 
 .switch {
@@ -168,26 +158,13 @@ select:hover,
   border-color: var(--quiet);
 }
 
-.choices {
-  max-height: 75dvh;
-  padding: 8px;
-  overflow: auto;
-  columns: 2;
-  column-gap: 8px;
-  color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgb(17 24 39 / 18%);
+.plain[aria-pressed='true'],
+#beat-button:has(+ :popover-open) {
+  color: var(--blue-darkest);
+  background-color: #eff6ff;
+  border-color: var(--blue);
 }
 
-.choices p {
-  column-span: all;
-  margin: 4px 12px 8px;
-  color: var(--quiet);
-}
-
-.choices label,
 .chips label,
 fieldset label {
   display: flex;
@@ -201,13 +178,11 @@ fieldset label {
   cursor: pointer;
 }
 
-.choices label:hover,
 .chips label:hover,
 fieldset label:hover {
   background: var(--page);
 }
 
-.choices input,
 #setup input {
   flex: none;
   width: 18px;
@@ -216,17 +191,9 @@ fieldset label:hover {
   cursor: inherit;
 }
 
-.choices :focus-visible {
-  outline-offset: 1px;
-}
-
-@supports (position-area: bottom) {
-  .choices {
-    position-area: bottom span-right;
-    position-try-fallbacks: flip-inline;
-    max-height: min(75dvh, 100% - 16px);
-    margin: 6px 0 0;
-  }
+#setup .switch input {
+  width: 40px;
+  height: 24px;
 }
 
 #setup {
@@ -488,34 +455,79 @@ main {
   margin-bottom: 12px;
 }
 
-#practice .heading {
-  grid-template-columns: auto 1fr auto auto auto;
-}
-
 #metronome {
   grid-area: 1 / 3;
   display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-right: 4px;
+  margin-right: 8px;
 }
 
-/* Holds its width, so the buttons stay still during the count-in. */
+#tick {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+/* Room for three digits, so the button holds still when the tempo changes. */
+#tick-tempo {
+  display: inline-block;
+  min-width: 3.4em;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+#beat-button {
+  width: 40px;
+  margin-left: -1px;
+  background-image: var(--chevron);
+  background-position: center;
+  background-size: 12px;
+  background-repeat: no-repeat;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  anchor-name: --beat;
+}
+
+#beat-options {
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgb(17 24 39 / 18%);
+}
+
+#beat-options:popover-open {
+  display: flex;
+}
+
+#beat-options .field {
+  justify-content: space-between;
+}
+
+@supports (position-area: bottom) {
+  #beat-options {
+    position-anchor: --beat;
+    position-area: bottom span-left;
+    margin: 6px 0 0;
+  }
+}
+
+/* Large and faint over the music, where the eyes already are. */
 #count {
-  min-width: 1.5em;
-  font-size: 22px;
-  font-weight: 650;
-  color: var(--blue);
-  text-align: center;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  font-size: 160px;
+  font-weight: 700;
+  color: var(--ink);
+  opacity: 0.12;
+  pointer-events: none;
 }
 
 #listen {
   grid-area: 1 / 4;
-  margin-right: 4px;
-}
-
-#open-setup {
-  grid-area: 1 / 5;
 }
 
 #coach {
@@ -694,6 +706,13 @@ h1 {
   pointer-events: none;
 }
 
+/* Grey when it only keeps time, so that blue on the music means a note to play. */
+#sheet .playhead.guide {
+  stroke: var(--edge);
+  stroke-width: 3px;
+  opacity: 0.7;
+}
+
 /* Hollow as well as red, for players who see red and green alike. */
 #sheet .missed {
   color: #dc2626;
@@ -741,10 +760,6 @@ h1 {
   .picker {
     padding: 0 22px 0 8px;
     background-position: right 6px center;
-  }
-
-  .picker {
-    min-width: 146px;
   }
 
   .switch {
@@ -822,17 +837,14 @@ h1 {
 @media (max-width: 640px) {
   /* Safari on iPhone zooms in on fields with text under 16px. */
   #settings {
-    display: grid;
     font-size: 16px;
-    grid-template-columns: 1fr 1fr;
   }
 
-  #settings > * {
+  #open-setup {
+    flex: 1;
     min-width: 0;
-  }
-
-  #settings [name='grade'] {
-    grid-column: span 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .chips {
@@ -854,27 +866,22 @@ h1 {
     grid-template-columns: 1fr;
   }
 
-  #listen {
-    grid-area: 2 / 1 / auto / span 2;
-    margin: 8px 4px 0 0;
-  }
-
-  #open-setup {
-    grid-area: 2 / 3 / auto / span 3;
-    margin-top: 8px;
-  }
-
   #metronome {
-    grid-area: 3 / 1 / auto / -1;
-    margin: 8px 0 0;
+    grid-area: 2 / 1 / auto / span 2;
+    margin-top: 8px;
   }
 
   #tick {
     flex: 1;
   }
 
-  #count:empty {
-    display: none;
+  #listen {
+    grid-area: 2 / 3 / auto / span 2;
+    margin-top: 8px;
+  }
+
+  #count {
+    font-size: 110px;
   }
 
   .moves {
