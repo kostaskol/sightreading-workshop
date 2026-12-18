@@ -59,6 +59,12 @@ const LEFT_OVER = 0.15;
 /** Share of its own partials that a note of a step shows when it was played */
 const SHOWS = 0.3;
 
+/** The pitch of a key that a MIDI message presses, or null for any other message */
+export function keyOf([status, pitch, velocity]: Uint8Array): number | null {
+  // A note-on with no velocity is a note-off.
+  return (status & 0xf0) === 0x90 && velocity > 0 ? pitch : null;
+}
+
 /** Waits for each step of a piece in turn */
 export class Follower {
   /** MIDI pitches to play together, in order */
@@ -77,6 +83,8 @@ export class Follower {
   /** When each pitch was last played. */
   private readonly played = new Map<number, number>();
   private last = {pitch: 0, time: -Infinity};
+  /** Keys pressed for the step it waits for */
+  private readonly pressed = new Set<number>();
 
   /** Plucks from before this time belong to an earlier attempt. */
   private readonly since: number;
@@ -133,6 +141,25 @@ export class Follower {
     if (pitch === this.last.pitch && isEcho) return null;
     this.missed.add(this.at);
     return {isRight: false, pitch};
+  }
+
+  /**
+   * Judges a key of a MIDI keyboard, which gives the exact pitch
+   * @returns the verdict, or null while keys of the step are still to come
+   */
+  press(pitch: number): Verdict | null {
+    const step = this.notes[this.at];
+    if (!step) return null;
+    if (!step.includes(pitch)) {
+      this.pressed.clear();
+      this.missed.add(this.at);
+      return {isRight: false, pitch};
+    }
+    this.pressed.add(pitch);
+    if (step.some(p => !this.pressed.has(p))) return null;
+    this.pressed.clear();
+    this.at++;
+    return {isRight: true, pitch: step[0]};
   }
 
   /** Counts the frames that show each note of the step. Notes of one step can come in several plucks */

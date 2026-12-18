@@ -1,5 +1,5 @@
-import {Ear, type Heard} from './ear.ts';
-import {Follower} from './follow.ts';
+import {Ear} from './ear.ts';
+import {Follower, keyOf, type Verdict} from './follow.ts';
 import {explainFailure, listInputs, openMic, type Mic} from './mic.ts';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -32,6 +32,7 @@ export interface Sheet {
 let sheet: Sheet = {steps: [], marks: [], useFlats: false, reveal: () => {}};
 let follower = new Follower([]);
 let mic: Mic | null = null;
+let keys: MIDIAccess | null = null;
 /** Sound time of the latest samples, so that a new attempt ignores notes that still ring. */
 let now = -Infinity;
 /** Counts starts and stops, so that a slow permission prompt cannot switch on a coach that is off again. */
@@ -62,7 +63,7 @@ const ready = () => (follower.notes[follower.at]?.length > 1 ? 'Play the blue no
 
 function restart() {
   follower = new Follower(sheet.steps, now);
-  if (mic) say(ready());
+  if (mic || keys) say(ready());
   paint();
   revealNext();
 }
@@ -87,8 +88,7 @@ export function showSheet(next: Sheet) {
 const SHARPS = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const FLATS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
 
-function react({pluck}: Heard, time: number) {
-  const verdict = pluck && follower.judge(pluck, time);
+function react(verdict: Verdict | null) {
   if (!verdict) return;
   const {at, notes, missed} = follower;
   if (!verdict.isRight) {
@@ -128,7 +128,7 @@ function listen(open: Mic) {
     } else if (heard.level > FAINT && text.textContent?.startsWith('No sound')) {
       say(ready());
     }
-    react(heard, time);
+    react(heard.pluck && follower.judge(heard.pluck, time));
   };
   step();
 }
@@ -136,12 +136,16 @@ function listen(open: Mic) {
 async function fillInputs(current: string, mine = session) {
   const list = await listInputs().catch(() => []);
   if (mine !== session) return;
-  inputs.replaceChildren(...list.map(({id, name}) => new Option(name, id)));
+  const options = list.map(({id, name}) => new Option(name, id));
+  if ('requestMIDIAccess' in navigator) options.push(new Option('MIDI keyboard', MIDI));
+  inputs.replaceChildren(...options);
   inputs.value = current;
-  inputs.hidden = !list.length;
+  inputs.hidden = !options.length;
 }
 
 const STORED = 'sound-input';
+/** The input choice for every MIDI keyboard. Sound inputs have long, random ids */
+const MIDI = 'midi';
 
 // Some browsers block storage. The browser then picks the input.
 function recallInput(): string | null {
@@ -168,6 +172,11 @@ function closeMic() {
   session++;
   mic?.close();
   mic = null;
+  if (keys) {
+    keys.onstatechange = null;
+    for (const input of keys.inputs.values()) input.onmidimessage = null;
+  }
+  keys = null;
   bar.style.scale = '0 1';
 }
 
@@ -176,6 +185,10 @@ async function start(id = recallInput(), isSwitch = false) {
   closeMic();
   const mine = session;
   inputs.hidden = !inputs.options.length;
+  if (id === MIDI) {
+    await startKeys(mine, isSwitch);
+    return;
+  }
   if (!navigator.mediaDevices) {
     say('The browser allows the microphone only on https or localhost addresses.', true);
     return;
@@ -210,6 +223,35 @@ async function start(id = recallInput(), isSwitch = false) {
   }
 }
 
+/** Listens to every MIDI keyboard, so a keyboard plugged in later works too. */
+async function startKeys(mine: number, isSwitch: boolean) {
+  say('Allow MIDI devices. The notes stay on this device.');
+  try {
+    const access = await navigator.requestMIDIAccess();
+    if (mine !== session) return;
+    keys = access;
+    rememberInput(MIDI);
+    if (isSwitch) say(ready());
+    else restart();
+    const connect = () => {
+      for (const input of access.inputs.values()) {
+        input.onmidimessage = ({data}) => {
+          const pitch = data && keyOf(data);
+          if (pitch !== null && keys === access) react(follower.press(pitch));
+        };
+      }
+      if (!access.inputs.size) say('No MIDI keyboard found. Connect one and play.', true);
+      else if (text.textContent?.startsWith('No MIDI')) say(ready());
+    };
+    access.onstatechange = connect;
+    connect();
+  } catch {
+    if (mine !== session) return;
+    say('The browser blocks MIDI devices. Allow them for this page or choose another input.', true);
+  }
+  await fillInputs(MIDI, mine);
+}
+
 function setOn(isListening: boolean) {
   strip.hidden = !isListening;
   button.ariaPressed = `${isListening}`;
@@ -235,7 +277,7 @@ export function initCoach(onResize: () => void) {
     onResize();
   }).observe(strip);
   again.addEventListener('click', () => {
-    if (mic) restart();
+    if (mic || keys) restart();
     else void start();
   });
   inputs.addEventListener('change', () => void start(inputs.value, true));

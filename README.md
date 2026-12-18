@@ -80,6 +80,9 @@ you get them right the first time, and red if you play another note first. Pages
 - Pick your microphone or audio interface in the list above the music. Steady room noise, such as a fan, is
   measured and ignored. On guitar, use a clean sound, without distortion.
 - Browsers allow the microphone only on `localhost` or `https` addresses.
+- To use a MIDI keyboard, choose "MIDI keyboard" in the same list. The app then reads the keys and not the sound,
+  so every note is exact. Notes of a chord can come in any order. Chrome, Edge and Firefox support MIDI. Safari
+  does not.
 - The sound stays in the browser. It is not recorded or sent.
 
 [pitchy](https://github.com/ianprime0509/pitchy) and [fft.js](https://github.com/indutny/fft.js) do the sound analysis.

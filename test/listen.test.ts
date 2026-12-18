@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Ear} from '../src/ear.ts';
-import {Follower, stepsOf, type Verdict} from '../src/follow.ts';
+import {Follower, keyOf, stepsOf, type Verdict} from '../src/follow.ts';
 import {generate} from '../src/generate.ts';
 import {STRINGS} from '../src/guitar.ts';
 import {Random} from '../src/random.ts';
@@ -184,4 +184,23 @@ test('listening: piano pitches are the written ones and guitar pitches sound an 
   assert.equal(piano.sounding, piano.midi);
   const guitar = written('guitar');
   assert.equal(guitar.sounding, guitar.midi - 12);
+});
+
+test('keys: a step passes when all its keys are pressed, and a wrong key names it and marks the step', () => {
+  const follower = new Follower([[60], [64, 67]]);
+  assert.deepEqual(follower.press(60), {isRight: true, pitch: 60});
+  assert.equal(follower.press(64), null);
+  assert.deepEqual(follower.press(65), {isRight: false, pitch: 65});
+  assert.equal(follower.press(64), null);
+  assert.deepEqual(follower.press(67), {isRight: true, pitch: 64});
+  assert.equal(follower.press(60), null);
+  assert.deepEqual([...follower.missed], [1]);
+});
+
+test('keys: a MIDI message gives the pitch of a pressed key only', () => {
+  assert.equal(keyOf(new Uint8Array([0x90, 60, 100])), 60);
+  assert.equal(keyOf(new Uint8Array([0x93, 61, 1])), 61);
+  assert.equal(keyOf(new Uint8Array([0x90, 60, 0])), null);
+  assert.equal(keyOf(new Uint8Array([0x80, 60, 64])), null);
+  assert.equal(keyOf(new Uint8Array([0xfe])), null);
 });
