@@ -188,13 +188,22 @@ test('listening: piano pitches are the written ones and guitar pitches sound an 
 
 test('keys: a step passes when all its keys are pressed, and a wrong key names it and marks the step', () => {
   const follower = new Follower([[60], [64, 67]]);
-  assert.deepEqual(follower.press(60), {isRight: true, pitch: 60});
-  assert.equal(follower.press(64), null);
-  assert.deepEqual(follower.press(65), {isRight: false, pitch: 65});
-  assert.equal(follower.press(64), null);
-  assert.deepEqual(follower.press(67), {isRight: true, pitch: 64});
-  assert.equal(follower.press(60), null);
+  assert.deepEqual(follower.press(60, 0), {isRight: true, pitch: 60});
+  assert.equal(follower.press(64, 1), null);
+  assert.deepEqual(follower.press(65, 1.01), {isRight: false, pitch: 65});
+  assert.equal(follower.press(67, 2), null);
+  assert.deepEqual(follower.press(64, 2.05), {isRight: true, pitch: 64});
+  assert.equal(follower.press(60, 3), null);
   assert.deepEqual([...follower.missed], [1]);
+});
+
+test('keys: the keys of a chord must go down together, and keys too far apart are no mistake', () => {
+  const follower = new Follower([[64, 67]]);
+  assert.equal(follower.press(64, 1), null);
+  assert.deepEqual(follower.press(67, 1.25), {isRight: false, pitch: 67, isApart: true});
+  assert.deepEqual(follower.press(64, 2), {isRight: false, pitch: 64, isApart: true});
+  assert.deepEqual(follower.press(67, 2.07), {isRight: true, pitch: 64});
+  assert.equal(follower.missed.size, 0);
 });
 
 test('keys: a MIDI message gives the pitch of a pressed key only', () => {

@@ -44,8 +44,12 @@ export interface Verdict {
   isRight: boolean;
   /** MIDI pitch it heard. */
   pitch: number;
+  /** The right keys of a chord went down too far apart. */
+  isApart?: boolean;
 }
 
+/** Seconds within which the keys of a chord must go down */
+const KEYS_TOGETHER = 0.08;
 /** Frames that must agree before a note counts. */
 const AGREE = 3;
 /** A new note makes at least this share of the spectrum grow. */
@@ -83,8 +87,8 @@ export class Follower {
   /** When each pitch was last played. */
   private readonly played = new Map<number, number>();
   private last = {pitch: 0, time: -Infinity};
-  /** Keys pressed for the step it waits for */
-  private readonly pressed = new Set<number>();
+  /** When each key of the step it waits for went down */
+  private readonly pressed = new Map<number, number>();
 
   /** Plucks from before this time belong to an earlier attempt. */
   private readonly since: number;
@@ -145,9 +149,10 @@ export class Follower {
 
   /**
    * Judges a key of a MIDI keyboard, which gives the exact pitch
+   * @param time seconds, on the clock of the keyboard
    * @returns the verdict, or null while keys of the step are still to come
    */
-  press(pitch: number): Verdict | null {
+  press(pitch: number, time: number): Verdict | null {
     const step = this.notes[this.at];
     if (!step) return null;
     if (!step.includes(pitch)) {
@@ -155,8 +160,10 @@ export class Follower {
       this.missed.add(this.at);
       return {isRight: false, pitch};
     }
-    this.pressed.add(pitch);
-    if (step.some(p => !this.pressed.has(p))) return null;
+    const isApart = [...this.pressed.values()].some(at => time - at > KEYS_TOGETHER);
+    if (isApart) this.pressed.clear();
+    this.pressed.set(pitch, time);
+    if (step.some(p => !this.pressed.has(p))) return isApart ? {isRight: false, pitch, isApart} : null;
     this.pressed.clear();
     this.at++;
     return {isRight: true, pitch: step[0]};

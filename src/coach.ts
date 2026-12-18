@@ -91,7 +91,9 @@ const FLATS = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B�
 function react(verdict: Verdict | null) {
   if (!verdict) return;
   const {at, notes, missed} = follower;
-  if (!verdict.isRight) {
+  if (verdict.isApart) {
+    say('Play the notes together.', true, true);
+  } else if (!verdict.isRight) {
     const gap = verdict.pitch - notes[at][0];
     const name = (sheet.useFlats ? FLATS : SHARPS)[verdict.pitch % 12];
     const message = gap % 12 || notes[at].length > 1 ? `You played ${name}. Try again.`
@@ -235,9 +237,9 @@ async function startKeys(mine: number, isSwitch: boolean) {
     else restart();
     const connect = () => {
       for (const input of access.inputs.values()) {
-        input.onmidimessage = ({data}) => {
+        input.onmidimessage = ({data, timeStamp}) => {
           const pitch = data && keyOf(data);
-          if (pitch !== null && keys === access) react(follower.press(pitch));
+          if (pitch !== null && keys === access) react(follower.press(pitch, timeStamp / 1000));
         };
       }
       if (!access.inputs.size) say('No MIDI keyboard found. Connect one and play.', true);
