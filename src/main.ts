@@ -8,7 +8,7 @@ import {
   ACCOMPANIMENTS, CHORDS, COMMON, GRADES, harderKeys, INSTRUMENTS, LEVELS, nameOf, NOTES, playable, RHYTHMS,
   TECHNIQUES, TEXTURES, THUMB, type Focus, type Grade, type Instrument, type Technique, type Texture,
 } from './grades.ts';
-import {clickGaps, Metronome, TEMPOS} from './metronome.ts';
+import {clickGaps, Metronome, TEMPO, toTempo} from './metronome.ts';
 import {KEYS, METERS, sum} from './theory.ts';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -26,7 +26,7 @@ const pager = find('#pager');
 const resetLevel = find('#reset-level');
 const cancel = find('#cancel');
 const tick = find('#tick');
-const tempo = find<HTMLSelectElement>('#tempo');
+const tempo = find<HTMLInputElement>('#tempo');
 const follow = find<HTMLInputElement>('#follow');
 const tickTempo = find('#tick-tempo');
 const openSetup = find('#open-setup');
@@ -40,7 +40,7 @@ const fields = setup.elements as unknown as Record<SelectName, HTMLSelectElement
 fields.grade.append(...GRADES.map((g, i) => new Option(`${g.name} (${g.experience})`, `${i}`)));
 fields.bars.append(...BAR_COUNTS.map(n => new Option(`${n} bars`, `${n}`)));
 
-tempo.append(...TEMPOS.map(t => new Option(`♩ = ${t}`, `${t}`)));
+Object.assign(tempo, TEMPO);
 
 type Options = [value: string, text: string][];
 
@@ -269,7 +269,7 @@ function readAddress(source = pieceAddress() || recall().slice(1)): Address {
     bars: Number(read('bars')),
     seed: Number(params.get('seed')) >>> 0,
     fingers: params.get('fingers') !== 'off',
-    tempo: TEMPOS.find(t => `${t}` === params.get('tempo')) ?? level.tempo,
+    tempo: toTempo(params.get('tempo')) ?? level.tempo,
     line: params.get('line') === 'on',
   };
 }
@@ -292,7 +292,7 @@ function address({key, meter, seed}: Pick<Settings, 'key' | 'meter' | 'seed'>): 
     meters: meters.get().join(),
     bars: bars.value,
     fingers: fields.fingers.checked ? 'on' : 'off',
-    ...(Number(tempo.value) !== getLevel().tempo && {tempo: tempo.value}),
+    ...(bpm !== getLevel().tempo && {tempo: `${bpm}`}),
     ...(follow.checked && {line: 'on'}),
     seed: `${seed}`,
   });
@@ -331,7 +331,11 @@ function describeSetup({grade, instrument, keys, meters, bars}: Address): string
   return `${LEVELS[instrument][grade].name}, ${key}, ${meter}, ${bars} bars`;
 }
 
+/** The tempo in use. The field can hold half-typed text */
+let bpm = 0;
+
 function setTempo(value: number) {
+  bpm = value;
   tempo.value = `${value}`;
   tickTempo.textContent = `♩ ${value}`;
 }
@@ -649,7 +653,7 @@ let lineStart: number | null = null;
 
 function gaps() {
   const {meter} = readAddress();
-  return clickGaps(METERS[meter], Number(tempo.value));
+  return clickGaps(METERS[meter], bpm);
 }
 
 async function startTicking() {
@@ -680,7 +684,10 @@ function setTicking(isOn: boolean) {
 tick.addEventListener('click', () => setTicking(!isTicking));
 // Not through the hash, since a redraw would also reset the notes the coach has heard.
 tempo.addEventListener('change', () => {
-  setTempo(Number(tempo.value));
+  const value = toTempo(tempo.value) ?? bpm;
+  const isSame = value === bpm;
+  setTempo(value);
+  if (isSame) return;
   history.replaceState(history.state, '', address(readAddress()));
   remember(location.hash);
   stopPlayAlong();
@@ -697,7 +704,7 @@ find('#again').addEventListener('click', () => {
 });
 
 initCoach(redraw, {
-  tempo: () => Number(tempo.value),
+  tempo: () => bpm,
   async countIn() {
     stopLine();
     tickedSeed = readAddress().seed;

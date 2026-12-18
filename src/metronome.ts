@@ -1,11 +1,15 @@
 import {audioContext} from './audio.ts';
 import {QUARTER, type Meter} from './theory.ts';
 
-/** Common metronome markings, in quarter notes per minute. */
-export const TEMPOS = [
-  40, 44, 48, 52, 56, 60, 63, 66, 69, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120, 126, 132, 138, 144,
-  152, 160,
-];
+/** The range of a mechanical metronome, in quarter notes per minute. */
+export const TEMPO = {min: 40, max: 208};
+
+/** A whole tempo within the range, or null when the text is not a number */
+export function toTempo(text: string | null): number | null {
+  const value = Math.round(Number(text));
+  if (!text?.trim() || !Number.isFinite(value)) return null;
+  return Math.min(TEMPO.max, Math.max(TEMPO.min, value));
+}
 
 /** Seconds from each click to the next, through one bar. The tempo counts quarter notes in every meter. */
 export const clickGaps = ({beats}: Meter, tempo: number) => beats.map(ticks => (ticks / QUARTER) * (60 / tempo));

@@ -504,6 +504,22 @@ main {
   justify-content: space-between;
 }
 
+#tempo {
+  width: 5.5em;
+  height: 44px;
+  padding: 0 10px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+}
+
+#tempo:hover {
+  border-color: var(--quiet);
+}
+
 @supports (position-area: bottom) {
   #beat-options {
     position-anchor: --beat;
