@@ -813,12 +813,12 @@ h1 {
     grid-template-columns: 1fr;
   }
 
-  [data-instrument='guitar'] #listen {
+  #listen {
     grid-area: 2 / 1 / auto / span 2;
     margin: 8px 4px 0 0;
   }
 
-  [data-instrument='guitar'] #open-setup {
+  #open-setup {
     grid-area: 2 / 3 / auto / span 2;
     margin-top: 8px;
   }

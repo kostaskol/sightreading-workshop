@@ -1,13 +1,43 @@
-import type {Pluck} from './ear.ts';
+import {explain, LOWEST, type Peak, type Pluck} from './ear.ts';
 import type {Piece} from './generate.ts';
-import {semitone} from './theory.ts';
+import {barLength, semitone} from './theory.ts';
 
-/** Sounding pitches of a guitar melody. null when notes sound together, which is too hard to check for now. */
-export function melodyOf({key, bars}: Piece): number[] | null {
-  if (bars.some(b => b.left.some(e => e.notes.length) || b.right.some(e => e.notes.length > 1))) return null;
-  const events = bars.flatMap(b => b.right);
-  // A tied note is not played again.
-  return events.filter((e, i) => e.notes.length && !events[i - 1]?.tie).map(e => semitone(key, e.notes[0]));
+/** The notes that start at one moment of a piece */
+export interface Step {
+  /** Sounding MIDI pitches, lowest first */
+  pitches: number[];
+  /** The hands that start a note */
+  hands: ('right' | 'left')[];
+}
+
+/**
+ * Lists the moments of a piece where notes start, in the order of play
+ * @param piece the piece on the page
+ * @returns one step for each moment where a note that is not tied to the note before it starts
+ */
+export function stepsOf({instrument, key, meter, bars}: Piece): Step[] {
+  // Guitar music sounds an octave lower than written
+  const octave = instrument === 'guitar' ? 0 : 12;
+  const steps = new Map<number, Step>();
+  for (const hand of ['right', 'left'] as const) {
+    let isTied = false;
+    bars.forEach((bar, i) => {
+      for (const event of bar[hand]) {
+        if (event.notes.length && !isTied) {
+          const time = i * barLength(meter) + event.t;
+          const step = steps.get(time) ?? {pitches: [], hands: []};
+          step.pitches.push(...event.notes.map(n => semitone(key, n) + octave));
+          step.hands.push(hand);
+          steps.set(time, step);
+        }
+        isTied = !!event.tie;
+      }
+    });
+  }
+  return [...steps.keys()].sort((a, b) => a - b).map(time => {
+    const {pitches, hands} = steps.get(time)!;
+    return {pitches: [...new Set(pitches)].sort((a, b) => a - b), hands};
+  });
 }
 
 export interface Verdict {
@@ -24,15 +54,21 @@ const NEW = 0.3;
 const RINGS = 3;
 /** Score from which a pitch stands out from the noise. */
 const STANDS_OUT = 0.4;
+/** Largest share of the new sound that the notes of a step leave over when nothing else was played */
+const LEFT_OVER = 0.15;
+/** Share of its own partials that a note of a step shows when it was played */
+const SHOWS = 0.3;
 
-/** Waits for each note of a melody in turn. */
+/** Waits for each step of a piece in turn */
 export class Follower {
-  /** MIDI pitches to play, in order. */
-  readonly notes: readonly number[];
-  /** Notes that needed more than one try. */
+  /** MIDI pitches to play together, in order */
+  readonly notes: readonly number[][];
+  /** Steps that needed more than one try */
   readonly missed = new Set<number>();
-  /** The note it waits for. Equal to the number of notes at the end. */
+  /** The step it waits for. Equal to the number of steps at the end */
   at = 0;
+  /** Frames that showed each pitch of the step it waits for */
+  private readonly shown = new Map<number, number>();
   /** The last pluck that has its verdict. */
   private judged = 0;
   private heard = 0;
@@ -45,12 +81,17 @@ export class Follower {
   /** Plucks from before this time belong to an earlier attempt. */
   private readonly since: number;
 
-  constructor(notes: readonly number[], since = -Infinity) {
+  constructor(notes: readonly number[][], since = -Infinity) {
     this.notes = notes;
     this.since = since;
   }
 
-  /** Judges a pluck as soon as it is sure. A right note needs less proof than a wrong one. */
+  /**
+   * Judges a pluck as soon as it is sure. A right note needs less proof than a wrong one
+   * @param pluck the pluck that sounds
+   * @param time seconds, on the clock of the sound
+   * @returns the verdict, or null while the pluck is not sure or the step is not complete
+   */
   judge(pluck: Pluck, time: number): Verdict | null {
     if (pluck.id <= this.judged || this.at >= this.notes.length || time - pluck.age < this.since) return null;
     if (pluck.id !== this.heard) {
@@ -58,8 +99,9 @@ export class Follower {
       this.matches = this.misses = 0;
     }
     if (pluck.age < 0.04) return null;
+    if (this.notes[this.at].length > 1) return this.judgeChord(pluck, time);
     const {scores, best, clear} = pluck;
-    const wanted = this.notes[this.at];
+    const [wanted] = this.notes[this.at];
     // A ringing string can hide that the new note is an octave higher.
     const isOther = scores[best] > STANDS_OUT && scores[wanted] < scores[best] * 0.75;
     const isClearly = clear !== null && Math.abs(clear - wanted) < 0.5 && !isOther;
@@ -89,6 +131,43 @@ export class Follower {
     // The note before rings on. Without the snap of a pick, or right after it, it is not played again.
     const isEcho = !pluck.snapped || time - pluck.age - this.last.time < 0.3;
     if (pitch === this.last.pitch && isEcho) return null;
+    this.missed.add(this.at);
+    return {isRight: false, pitch};
+  }
+
+  /** Counts the frames that show each note of the step. Notes of one step can come in several plucks */
+  private judgeChord(pluck: Pluck, time: number): Verdict | null {
+    const step = this.notes[this.at];
+    const {complete, rest} = explain(pluck.peaks, step);
+    const grown = (peaks: Peak[]) => peaks.reduce((sum, peak) => sum + peak.grown, 0);
+    const isAll = grown(rest) < grown(pluck.peaks) * LEFT_OVER;
+    // Little of a chord that rings already shows when it is played again
+    const isRinging = (pitch: number) => time - (this.played.get(pitch) ?? -Infinity) < RINGS;
+    const isReplay = pluck.snapped && pluck.age > 0.1 && pluck.growth < NEW && step.every(isRinging);
+    if (isAll || isReplay) {
+      this.misses = 0;
+      step.forEach((pitch, i) => {
+        if (complete[i] > SHOWS || isReplay) this.shown.set(pitch, (this.shown.get(pitch) ?? 0) + 1);
+      });
+      if (step.some(pitch => (this.shown.get(pitch) ?? 0) < AGREE)) return null;
+      this.judged = pluck.id;
+      this.shown.clear();
+      for (const pitch of step) this.played.set(pitch, time);
+      this.last = {pitch: step[0], time: time - pluck.age};
+      this.at++;
+      return {isRight: true, pitch: step[0]};
+    }
+    if (pluck.age < 0.18 || pluck.growth < NEW || ++this.misses < AGREE) return null;
+    this.judged = pluck.id;
+    let pitch = 0;
+    let best = 0;
+    for (let m = LOWEST; m < pluck.scores.length; m++) {
+      const other = explain(rest, [m]);
+      const score = other.share * other.complete[0] ** 0.3;
+      if (score > best) [pitch, best] = [m, score];
+    }
+    if (best < STANDS_OUT) return null;
+    this.shown.clear();
     this.missed.add(this.at);
     return {isRight: false, pitch};
   }
