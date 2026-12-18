@@ -384,6 +384,8 @@ async function fillInputs(current: string, mine = session) {
   const list = await listInputs().catch(() => []);
   if (mine !== session) return;
   const options = list.map(({id, name}) => new Option(name, id));
+  // Browsers hide the names of microphones until the page may use one. This opens the default.
+  if (!options.length) options.push(new Option('Microphone', ''));
   if ('requestMIDIAccess' in navigator) options.push(new Option('MIDI keyboard', MIDI));
   inputs.replaceChildren(...options);
   inputs.value = current;
@@ -475,7 +477,7 @@ async function start(id = recallInput(), isSwitch = false) {
     }
     mic = open;
     showButtons();
-    if (id) rememberInput(id);
+    if (id !== null) rememberInput(id || open.id);
     if (isSwitch) say(ready());
     else restart();
     listen(open);
