@@ -27,6 +27,7 @@ const resetLevel = find('#reset-level');
 const cancel = find('#cancel');
 const tick = find('#tick');
 const tempo = find<HTMLSelectElement>('#tempo');
+const follow = find<HTMLInputElement>('#follow');
 const count = find('#count');
 
 type SelectName = 'grade' | 'bars' | 'moves' | 'reach' | 'neck';
@@ -242,7 +243,7 @@ function goToStep(step: number) {
 }
 
 type Address = Settings & Focus & {
-  instrument: Instrument; fingers: boolean; keys: string[]; meters: string[]; tempo: number;
+  instrument: Instrument; fingers: boolean; keys: string[]; meters: string[]; tempo: number; line: boolean;
 };
 
 /** The address holds the whole piece, so Back, reload and shared links all work. */
@@ -287,6 +288,7 @@ function readAddress(source = pieceAddress() || recall().slice(1)): Address {
     seed: Number(params.get('seed')) >>> 0,
     fingers: params.get('fingers') !== 'off',
     tempo: TEMPOS.find(t => `${t}` === params.get('tempo')) ?? level.tempo,
+    line: params.get('line') === 'on',
   };
 }
 
@@ -309,6 +311,7 @@ function address({key, meter, seed}: Pick<Settings, 'key' | 'meter' | 'seed'>): 
     bars: bars.value,
     fingers: quick.fingers.checked ? 'on' : 'off',
     ...(Number(tempo.value) !== getLevel().tempo && {tempo: tempo.value}),
+    ...(follow.checked && {line: 'on'}),
     seed: `${seed}`,
   });
 }
@@ -335,6 +338,7 @@ function fillForms(): Address {
   for (const list of [meters, quickMeters]) list.set(settings.meters);
   quick.fingers.checked = settings.fingers;
   tempo.value = `${settings.tempo}`;
+  follow.checked = settings.line;
   setFocus(settings);
   drafts = {};
   return settings;
@@ -667,6 +671,8 @@ const metronome = new Metronome((beat, isCountIn) => (count.textContent = isCoun
 let tickedSeed = 0;
 /** The player turned the metronome on. Playing along also counts in with it, without this */
 let isTicking = false;
+/** When the first beat after the player's own count-in sounds, on the audio clock */
+let lineStart: number | null = null;
 
 function gaps() {
   const {meter} = readAddress();
@@ -677,7 +683,14 @@ async function startTicking() {
   tickedSeed = readAddress().seed;
   const beats = gaps();
   const first = await metronome.start(beats);
-  if (first !== null) moveWithClicks(first + sum(beats));
+  if (first === null) return;
+  lineStart = first + sum(beats);
+  if (follow.checked) moveWithClicks(lineStart);
+}
+
+function stopLine() {
+  lineStart = null;
+  moveWithClicks(null);
 }
 
 /** While the coach plays along, the clicks keep its time, so the switch only mutes or unmutes them */
@@ -686,7 +699,7 @@ function setTicking(isOn: boolean) {
   if (isPlayingAlong()) metronome.isQuiet = !isOn;
   else if (isOn) void startTicking();
   else metronome.stop();
-  if (!isOn) moveWithClicks(null);
+  if (!isOn) stopLine();
   tick.ariaPressed = `${isOn}`;
   tick.textContent = isOn ? 'Stop metronome' : 'Metronome';
   if (!isPlayingAlong()) count.textContent = '';
@@ -701,6 +714,11 @@ tempo.addEventListener('change', () => {
   // A new count-in, so that the line keeps time with the new tempo.
   if (isTicking) void startTicking();
 });
+follow.addEventListener('change', () => {
+  history.replaceState(history.state, '', address(readAddress()));
+  remember(location.hash);
+  moveWithClicks(follow.checked ? lineStart : null);
+});
 find('#again').addEventListener('click', () => {
   if (isTicking && find<HTMLSelectElement>('#mode').value === 'wait') void startTicking();
 });
@@ -708,14 +726,14 @@ find('#again').addEventListener('click', () => {
 initCoach(redraw, {
   tempo: () => Number(tempo.value),
   async countIn() {
-    moveWithClicks(null);
+    stopLine();
     tickedSeed = readAddress().seed;
     const beats = gaps();
     const first = await metronome.start(beats, {isQuiet: !isTicking});
     return first === null ? null : first + sum(beats);
   },
   clicks(clicks, gap) {
-    moveWithClicks(null);
+    stopLine();
     return metronome.start([gap, gap, gap, gap], {clicks});
   },
   // The player's own metronome goes on, with a new count-in.
