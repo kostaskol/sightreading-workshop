@@ -18,6 +18,12 @@ npm run dev
 npm test
 ```
 
+To develop in Docker instead, run this and open http://localhost:5173. The page reloads when you save a file.
+
+```bash
+docker compose --profile dev up -d dev
+```
+
 ## Levels
 
 Piano levels follow the sight-reading parameters in the ABRSM Piano Practical Grades syllabus, 2025-2026.
