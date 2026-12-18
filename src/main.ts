@@ -7,6 +7,7 @@ import {
   ACCOMPANIMENTS, CHORDS, COMMON, GRADES, harderKeys, INSTRUMENTS, LEVELS, nameOf, NOTES, playable, RHYTHMS,
   TECHNIQUES, TEXTURES, THUMB, type Focus, type Grade, type Instrument, type Technique, type Texture,
 } from './grades.ts';
+import {clickGaps, Metronome, TEMPOS} from './metronome.ts';
 import {KEYS, METERS, sum} from './theory.ts';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -23,6 +24,9 @@ const marks = find('#marks');
 const pager = find('#pager');
 const resetLevel = find('#reset-level');
 const cancel = find('#cancel');
+const tick = find('#tick');
+const tempo = find<HTMLSelectElement>('#tempo');
+const count = find('#count');
 
 type SelectName = 'grade' | 'bars' | 'moves' | 'reach' | 'neck';
 type RadioName = 'texture' | 'instrument';
@@ -33,6 +37,8 @@ for (const {grade, bars} of [fields, quick]) {
   grade.append(...GRADES.map((g, i) => new Option(`${g.name} (${g.experience})`, `${i}`)));
   bars.append(...BAR_COUNTS.map(n => new Option(`${n} bars`, `${n}`)));
 }
+
+tempo.append(...TEMPOS.map(t => new Option(`♩ = ${t}`, `${t}`)));
 
 type Options = [value: string, text: string][];
 
@@ -234,7 +240,9 @@ function goToStep(step: number) {
   show();
 }
 
-type Address = Settings & Focus & {instrument: Instrument; fingers: boolean; keys: string[]; meters: string[]};
+type Address = Settings & Focus & {
+  instrument: Instrument; fingers: boolean; keys: string[]; meters: string[]; tempo: number;
+};
 
 /** The address holds the whole piece, so Back, reload and shared links all work. */
 function readAddress(source = pieceAddress() || recall().slice(1)): Address {
@@ -277,6 +285,7 @@ function readAddress(source = pieceAddress() || recall().slice(1)): Address {
     bars: Number(read('bars')),
     seed: Number(params.get('seed')) >>> 0,
     fingers: params.get('fingers') !== 'off',
+    tempo: TEMPOS.find(t => `${t}` === params.get('tempo')) ?? level.tempo,
   };
 }
 
@@ -298,6 +307,7 @@ function address({key, meter, seed}: Pick<Settings, 'key' | 'meter' | 'seed'>): 
     meters: meters.get().join(),
     bars: bars.value,
     fingers: quick.fingers.checked ? 'on' : 'off',
+    ...(Number(tempo.value) !== getLevel().tempo && {tempo: tempo.value}),
     seed: `${seed}`,
   });
 }
@@ -323,6 +333,7 @@ function fillForms(): Address {
   for (const list of [keys, quickKeys]) list.set(settings.keys);
   for (const list of [meters, quickMeters]) list.set(settings.meters);
   quick.fingers.checked = settings.fingers;
+  tempo.value = `${settings.tempo}`;
   setFocus(settings);
   drafts = {};
   return settings;
@@ -391,6 +402,7 @@ function show() {
   practice.hidden = isSettingUp;
   if (isSettingUp) {
     stopCoach();
+    setTicking(false);
     // The address has the last piece, so a refill here would undo the choices from other steps.
     if (changesScreen) fillForms();
     if (step > 1 && !setup.checkValidity()) goToStep(1);
@@ -412,6 +424,7 @@ function show() {
   const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
   if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
   draw(piece, settings);
+  if (metronome.isOn && settings.seed !== tickedSeed) startTicking();
 }
 
 let drawnAt = {width: 0, height: 0};
@@ -567,6 +580,7 @@ find('#start-now').addEventListener('click', () => {
 
 /** A new level brings its own techniques, unless the player has made a mix. The left-hand choice stays. */
 function useLevel() {
+  tempo.value = `${getLevel().tempo}`;
   setFocus(isMix ? getFocus() : {...getLevel(), texture: fields.texture.value as Texture});
 }
 
@@ -641,6 +655,39 @@ find('#open-setup').addEventListener('click', () => goToStep(1));
 cancel.addEventListener('click', () => {
   if (history.state?.depth) history.go(-history.state.depth);
   else location.replace('#' + pieceAddress());
+});
+
+const metronome = new Metronome((beat, isCountIn) => (count.textContent = isCountIn ? `${beat + 1}` : ''));
+/** The piece the count-in was for. A new piece gets its own count-in. */
+let tickedSeed = 0;
+
+function gaps() {
+  const {meter} = readAddress();
+  return clickGaps(METERS[meter], Number(tempo.value));
+}
+
+function startTicking() {
+  tickedSeed = readAddress().seed;
+  metronome.start(gaps());
+}
+
+function setTicking(isOn: boolean) {
+  if (isOn) startTicking();
+  else metronome.stop();
+  tick.ariaPressed = `${isOn}`;
+  tick.textContent = isOn ? 'Stop metronome' : 'Metronome';
+  count.textContent = '';
+}
+
+tick.addEventListener('click', () => setTicking(!metronome.isOn));
+// Not through the hash, since a redraw would also reset the notes the coach has heard.
+tempo.addEventListener('change', () => {
+  history.replaceState(history.state, '', address(readAddress()));
+  remember(location.hash);
+  metronome.set(gaps());
+});
+find('#again').addEventListener('click', () => {
+  if (metronome.isOn) startTicking();
 });
 
 initCoach(redraw);

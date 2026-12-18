@@ -488,13 +488,34 @@ main {
   margin-bottom: 12px;
 }
 
-#listen {
+#practice .heading {
+  grid-template-columns: auto 1fr auto auto auto;
+}
+
+#metronome {
   grid-area: 1 / 3;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 4px;
+}
+
+/* Holds its width, so the buttons stay still during the count-in. */
+#count {
+  min-width: 1.5em;
+  font-size: 22px;
+  font-weight: 650;
+  color: var(--blue);
+  text-align: center;
+}
+
+#listen {
+  grid-area: 1 / 4;
   margin-right: 4px;
 }
 
 #open-setup {
-  grid-area: 1 / 4;
+  grid-area: 1 / 5;
 }
 
 #coach {
@@ -819,8 +840,21 @@ h1 {
   }
 
   #open-setup {
-    grid-area: 2 / 3 / auto / span 2;
+    grid-area: 2 / 3 / auto / span 3;
     margin-top: 8px;
+  }
+
+  #metronome {
+    grid-area: 3 / 1 / auto / -1;
+    margin: 8px 0 0;
+  }
+
+  #tick {
+    flex: 1;
+  }
+
+  #count:empty {
+    display: none;
   }
 
   .moves {

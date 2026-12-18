@@ -87,13 +87,17 @@ export interface Grade extends Omit<Focus, 'texture'> {
   chromatic: number;
   /** Chance of extra notes under a right-hand beat. */
   chords: number;
+  /** Starting metronome speed, in quarter notes per minute. */
+  tempo: number;
 }
 
-// Follows the ABRSM piano sight-reading parameters, 2025-2026 syllabus. Experience is an estimate, not from ABRSM.
+// Follows the ABRSM piano sight-reading parameters, 2025-2026 syllabus.
+// Experience and tempo are estimates, not from ABRSM.
 export const GRADES: Grade[] = [
   {
     name: 'Initial',
     experience: 'first months',
+    tempo: 60,
     summary: 'Hands take turns. Each hand stays on the first five notes of the key.',
     newKeys: ['C', 'Dm'],
     techniques: [],
@@ -103,6 +107,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 1',
     experience: 'about 1 year',
+    tempo: 63,
     summary: 'Hands take turns. Each hand stays in one five-finger position, anywhere in the key.',
     newKeys: ['G', 'F', 'Am'],
     techniques: [],
@@ -112,6 +117,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 2',
     experience: 'about 2 years',
+    tempo: 66,
     summary: 'Hands play together. Each hand stays in one five-finger position. Dotted rhythms and ties.',
     newKeys: ['D', 'Em', 'Gm'],
     techniques: [
@@ -123,6 +129,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 3',
     experience: 'about 3 years',
+    tempo: 72,
     summary: 'Each hand moves to a new position every four bars. Two-note chords and simple sixteenth notes.',
     newKeys: ['A', 'Bb', 'Eb', 'Bm'],
     techniques: [
@@ -134,6 +141,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 4',
     experience: '3 to 4 years',
+    tempo: 80,
     summary: 'Each hand moves every two bars. Notes from outside the key appear.',
     newKeys: [],
     techniques: [
@@ -146,6 +154,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 5',
     experience: '4 to 5 years',
+    tempo: 88,
     summary: 'Each hand covers six keys, with syncopation and two-note chords.',
     newKeys: ['E', 'Ab', 'F#m', 'Cm'],
     techniques: [
@@ -158,6 +167,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 6',
     experience: '5 to 7 years',
+    tempo: 96,
     summary: 'The right hand moves almost every bar. Triplets and broken chords.',
     newKeys: ['C#m', 'Fm'],
     techniques: [
@@ -170,6 +180,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 7',
     experience: '7 to 8 years',
+    tempo: 104,
     summary: 'Each hand covers an octave, with larger jumps.',
     newKeys: [],
     techniques: [
@@ -182,6 +193,7 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 8',
     experience: '8 years or more',
+    tempo: 112,
     summary: 'Three-note chords in either hand, busy rhythms and wide jumps.',
     newKeys: ['B', 'Db'],
     techniques: [
