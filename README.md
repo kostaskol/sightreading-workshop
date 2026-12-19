@@ -33,7 +33,7 @@ The years of experience are estimates. ABRSM does not publish them.
 
 The app opens on "Practice setup", which has three steps: instrument, key and time, then level, then techniques.
 Press Next to continue, or "Start now" to skip the rest. The next visit starts from your last choices.
-Press "Practice setup" above the music to change them.
+Above the music, one button shows your settings, such as "Grade 2, C major, 4/4, 8 bars". Press it to change them.
 
 Open "More options" for every technique. A level is a starting point. You can select any rhythm, chord or
 left-hand pattern, and set how often the hands move. A piece uses only the techniques you select.
@@ -69,8 +69,14 @@ The app does not write tablature, harmonics, slurs or barre chords.
 
 #### Listen to me
 
-Press "Listen to me" and play. The app waits for the blue notes and goes on when you play them. Notes turn green if
-you get them right the first time, and red if you play another note first. Pages turn by themselves.
+Press the microphone button above the music, then Start, and play with the line. This is "Play along" (below).
+
+To go at your own pace, choose "At my pace" in the strip above the music. The app waits for the blue notes and
+goes on when you play them. Notes turn green if you get them right the first time, and red if you play another note
+first. Pages turn by themselves. Start over shows after your first note.
+
+The button at the end of the strip names the input, such as "Microphone". Press it to choose another input, such as
+a MIDI keyboard. Problems with the input, such as a blocked microphone, show under the strip and turn it red.
 
 - It works on piano and guitar, for single notes and for notes that sound together. Both hands on piano count as one
   step when their notes start together.
@@ -94,11 +100,13 @@ you get them right the first time, and red if you play another note first. Pages
 
 #### Play along
 
-Choose "Play along" instead of "Wait for me" in the strip above the music, then press Start. After one bar of clicks
+Play along is "In time", the default in the strip above the music. Press Start. After one bar of clicks
 a line moves through the music at the tempo of the metronome menu, and the music goes on whether you play or not.
 
 - Notes on time turn green. Notes that are early or late turn amber, with a small triangle above them that points
   left for early and right for late. Wrong notes and notes left out turn red.
+- The note you just played shows beside the level meter, in the same colors. The score shows over the music at the
+  end.
 - A note counts for the step whose time is nearest. On time means within 120 ms up to Grade 2, 90 ms up to Grade 5
   and 70 ms after that, and never more than about a third of the time to the next or the last note.
 - A note that comes so late that it is nearer to the next step counts for that step, so a note left out does not
@@ -106,8 +114,11 @@ a line moves through the music at the tempo of the metronome menu, and the music
 - It checks when notes start, not how long you hold them.
 - The clicks stop after the count-in, unless the metronome is on. A microphone can hear the clicks, so use
   headphones or an audio interface when the metronome is on.
-- "Check delay" measures how late your input hears notes: play any note on each click after the first four. The
-  result is kept for each input. Without it, the app uses the delay that the browser reports.
+- "Calibrate", in the input window, measures how late your input hears notes: play any note on
+  each click, starting whenever you like. The first two notes do not count. The result is kept for each input.
+  Without it, the app uses the delay that the browser reports.
+- If most of your right notes are early or late by about the same amount, the app offers to calibrate once. It does
+  not stop the music.
 - Changing the tempo stops the line. Press Start again.
 
 [pitchy](https://github.com/ianprime0509/pitchy) and [fft.js](https://github.com/indutny/fft.js) do the sound analysis.

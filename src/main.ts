@@ -1,14 +1,14 @@
 import abcjs, {type AbsoluteElement, type TuneObject, type VoiceItemNote} from 'abcjs';
 import {fillPages, fitSheet, toAbc} from './abc.ts';
 import {leewayOf} from './along.ts';
-import {initCoach, isPlayingAlong, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
+import {isAtOwnPace, initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
 import {stepsOf, type Step} from './follow.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
   ACCOMPANIMENTS, CHORDS, COMMON, GRADES, harderKeys, INSTRUMENTS, LEVELS, nameOf, NOTES, playable, RHYTHMS,
   TECHNIQUES, TEXTURES, THUMB, type Focus, type Grade, type Instrument, type Technique, type Texture,
 } from './grades.ts';
-import {clickGaps, Metronome, TEMPOS} from './metronome.ts';
+import {clickGaps, Metronome, TEMPO, toTempo} from './metronome.ts';
 import {KEYS, METERS, sum} from './theory.ts';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -26,20 +26,21 @@ const pager = find('#pager');
 const resetLevel = find('#reset-level');
 const cancel = find('#cancel');
 const tick = find('#tick');
-const tempo = find<HTMLSelectElement>('#tempo');
+const tempo = find<HTMLInputElement>('#tempo');
+const follow = find<HTMLInputElement>('#follow');
+const tickTempo = find('#tick-tempo');
+const openSetup = find('#open-setup');
 const count = find('#count');
 
 type SelectName = 'grade' | 'bars' | 'moves' | 'reach' | 'neck';
 type RadioName = 'texture' | 'instrument';
-const fields = setup.elements as unknown as Record<SelectName, HTMLSelectElement> & Record<RadioName, RadioNodeList>;
-const quick = toolbar.elements as unknown as Record<'grade' | 'bars', HTMLSelectElement> & {fingers: HTMLInputElement};
+const fields = setup.elements as unknown as Record<SelectName, HTMLSelectElement> & Record<RadioName, RadioNodeList>
+  & {fingers: HTMLInputElement};
 
-for (const {grade, bars} of [fields, quick]) {
-  grade.append(...GRADES.map((g, i) => new Option(`${g.name} (${g.experience})`, `${i}`)));
-  bars.append(...BAR_COUNTS.map(n => new Option(`${n} bars`, `${n}`)));
-}
+fields.grade.append(...GRADES.map((g, i) => new Option(`${g.name} (${g.experience})`, `${i}`)));
+fields.bars.append(...BAR_COUNTS.map(n => new Option(`${n} bars`, `${n}`)));
 
-tempo.append(...TEMPOS.map(t => new Option(`♩ = ${t}`, `${t}`)));
+Object.assign(tempo, TEMPO);
 
 type Options = [value: string, text: string][];
 
@@ -74,26 +75,8 @@ function pool(list: HTMLElement, options: Options, help?: HTMLElement, message =
   };
 }
 
-/** A pool that opens from a button. */
-function picker(name: string, plural: string, options: Options) {
-  const button = find(`#${name}-button`);
-  const popover = find(`#${name}-list`);
-  const list = pool(popover, options);
-  return {
-    popover,
-    get: list.get,
-    set(values: string[]) {
-      list.set(values);
-      const chosen = options.filter(([value]) => values.includes(value));
-      button.textContent = chosen.length === 1 ? chosen[0][1] : `${chosen.length} random ${plural}`;
-    },
-  };
-}
-
 const keyOptions: Options = Object.entries(KEYS).map(([id, k]) => [id, k.name]);
 const meterOptions: Options = Object.keys(METERS).map(m => [m, m]);
-const quickKeys = picker('key', 'keys', keyOptions);
-const quickMeters = picker('meter', 'times', meterOptions);
 const keys = pool(find('#keys'), keyOptions, find('#keys-help'), 'Choose at least one key.');
 for (const box of document.querySelectorAll<HTMLInputElement>('#keys input')) {
   const [tonic, mode] = KEYS[box.value].name.split(' ');
@@ -242,7 +225,7 @@ function goToStep(step: number) {
 }
 
 type Address = Settings & Focus & {
-  instrument: Instrument; fingers: boolean; keys: string[]; meters: string[]; tempo: number;
+  instrument: Instrument; fingers: boolean; keys: string[]; meters: string[]; tempo: number; line: boolean;
 };
 
 /** The address holds the whole piece, so Back, reload and shared links all work. */
@@ -286,7 +269,8 @@ function readAddress(source = pieceAddress() || recall().slice(1)): Address {
     bars: Number(read('bars')),
     seed: Number(params.get('seed')) >>> 0,
     fingers: params.get('fingers') !== 'off',
-    tempo: TEMPOS.find(t => `${t}` === params.get('tempo')) ?? level.tempo,
+    tempo: toTempo(params.get('tempo')) ?? level.tempo,
+    line: params.get('line') === 'on',
   };
 }
 
@@ -307,8 +291,9 @@ function address({key, meter, seed}: Pick<Settings, 'key' | 'meter' | 'seed'>): 
     meter,
     meters: meters.get().join(),
     bars: bars.value,
-    fingers: quick.fingers.checked ? 'on' : 'off',
-    ...(Number(tempo.value) !== getLevel().tempo && {tempo: tempo.value}),
+    fingers: fields.fingers.checked ? 'on' : 'off',
+    ...(bpm !== getLevel().tempo && {tempo: `${bpm}`}),
+    ...(follow.checked && {line: 'on'}),
     seed: `${seed}`,
   });
 }
@@ -327,17 +312,32 @@ function newPiece() {
 function fillForms(): Address {
   const settings = readAddress();
   setInstrument(settings.instrument);
-  for (const {grade, bars} of [fields, quick]) {
-    grade.value = `${settings.grade}`;
-    bars.value = `${settings.bars}`;
-  }
-  for (const list of [keys, quickKeys]) list.set(settings.keys);
-  for (const list of [meters, quickMeters]) list.set(settings.meters);
-  quick.fingers.checked = settings.fingers;
-  tempo.value = `${settings.tempo}`;
+  fields.grade.value = `${settings.grade}`;
+  fields.bars.value = `${settings.bars}`;
+  keys.set(settings.keys);
+  meters.set(settings.meters);
+  fields.fingers.checked = settings.fingers;
+  openSetup.textContent = describeSetup(settings);
+  setTempo(settings.tempo);
+  follow.checked = settings.line;
   setFocus(settings);
   drafts = {};
   return settings;
+}
+
+function describeSetup({grade, instrument, keys, meters, bars}: Address): string {
+  const key = keys.length === 1 ? KEYS[keys[0]].name : `${keys.length} keys`;
+  const meter = meters.length === 1 ? meters[0] : `${meters.length} time signatures`;
+  return `${LEVELS[instrument][grade].name}, ${key}, ${meter}, ${bars} bars`;
+}
+
+/** The tempo in use. The field can hold half-typed text */
+let bpm = 0;
+
+function setTempo(value: number) {
+  bpm = value;
+  tempo.value = `${value}`;
+  tickTempo.textContent = `♩ ${value}`;
 }
 
 const MOVES: Record<number, string> = {
@@ -425,7 +425,7 @@ function show() {
   const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
   if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
   draw(piece, settings);
-  if (isTicking && settings.seed !== tickedSeed && !isPlayingAlong()) startTicking();
+  if (isTicking && settings.seed !== tickedSeed && !isPlayingAlong()) void startTicking();
 }
 
 let drawnAt = {width: 0, height: 0};
@@ -585,7 +585,7 @@ find('#start-now').addEventListener('click', () => {
 
 /** A new level brings its own techniques, unless the player has made a mix. The left-hand choice stays. */
 function useLevel() {
-  tempo.value = `${getLevel().tempo}`;
+  setTempo(getLevel().tempo);
   setFocus(isMix ? getFocus() : {...getLevel(), texture: fields.texture.value as Texture});
 }
 
@@ -605,30 +605,11 @@ function changeInstrument(instrument: Instrument) {
   setFocus(settings);
 }
 
-toolbar.addEventListener('change', event => {
-  if (!quickKeys.get().length || !quickMeters.get().length) return;
-  fields.grade.value = quick.grade.value;
-  fields.bars.value = quick.bars.value;
-  keys.set(quickKeys.get());
-  meters.set(quickMeters.get());
-  if (event.target === quick.grade) useLevel();
-  const current = readAddress();
-  const isPool = (event.target as HTMLElement).closest('.choices');
-  const stillFits = keys.get().includes(current.key) && meters.get().includes(current.meter);
-  if (event.target === quick.fingers || (isPool && stillFits)) location.replace(address(current));
-  else newPiece();
-});
-
 setup.addEventListener('change', event => {
   if ((event.target as HTMLInputElement).name === 'instrument') changeInstrument(fields.instrument.value as Instrument);
   else if (event.target === fields.grade) useLevel();
   else setFocus(getFocus());
 });
-for (const [quickList, list] of [[quickKeys, keys], [quickMeters, meters]] as const) {
-  quickList.popover.addEventListener('toggle', () => {
-    if (!quickList.get().length) quickList.set(list.get());
-  });
-}
 find('#clear').addEventListener('click', () => {
   setFocus({...getFocus(), techniques: []});
 });
@@ -644,19 +625,31 @@ find('details').addEventListener('toggle', event => {
   if (details.open) details.scrollIntoView({block: 'nearest'});
 });
 
-const info = find('#info');
-info.addEventListener('pointerenter', event => {
-  if (event.pointerType === 'mouse') about.showPopover();
-});
-info.addEventListener('pointerleave', event => {
-  if (event.pointerType === 'mouse') about.hidePopover();
-});
-// A mouse has already opened the text, so its click must not close it.
-info.addEventListener('click', event => {
-  if ((event as PointerEvent).pointerType === 'mouse') event.preventDefault();
+const INFO_ICON = `<svg viewBox="0 0 20 20" width="22" height="22" aria-hidden="true">
+  <circle cx="10" cy="10" r="8.25" fill="none" stroke="currentColor" stroke-width="1.5" />
+  <path d="M10 9v5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+  <circle cx="10" cy="6.25" r="1.1" fill="currentColor" />
+</svg>`;
+
+document.querySelectorAll<HTMLElement>('.info').forEach((info, i) => {
+  const button = info.querySelector('button')!;
+  const tip = info.querySelector<HTMLElement>('[popover]')!;
+  button.innerHTML = INFO_ICON;
+  button.style.setProperty('anchor-name', `--info-${i}`);
+  tip.style.setProperty('position-anchor', `--info-${i}`);
+  info.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'mouse') tip.showPopover();
+  });
+  info.addEventListener('pointerleave', event => {
+    if (event.pointerType === 'mouse') tip.hidePopover();
+  });
+  // A mouse has already opened the text, so its click must not close it.
+  info.addEventListener('click', event => {
+    if ((event as PointerEvent).pointerType === 'mouse') event.preventDefault();
+  });
 });
 
-find('#open-setup').addEventListener('click', () => goToStep(1));
+openSetup.addEventListener('click', () => goToStep(1));
 cancel.addEventListener('click', () => {
   if (history.state?.depth) history.go(-history.state.depth);
   else location.replace('#' + pieceAddress());
@@ -667,53 +660,78 @@ const metronome = new Metronome((beat, isCountIn) => (count.textContent = isCoun
 let tickedSeed = 0;
 /** The player turned the metronome on. Playing along also counts in with it, without this */
 let isTicking = false;
+/** When the first beat after the player's own count-in sounds, on the audio clock */
+let lineStart: number | null = null;
 
 function gaps() {
   const {meter} = readAddress();
-  return clickGaps(METERS[meter], Number(tempo.value));
+  return clickGaps(METERS[meter], bpm);
 }
 
-function startTicking() {
+async function startTicking() {
   tickedSeed = readAddress().seed;
-  void metronome.start(gaps());
+  const beats = gaps();
+  const first = await metronome.start(beats);
+  if (first === null) return;
+  lineStart = first + sum(beats);
+  if (follow.checked) moveWithClicks(lineStart);
+}
+
+function stopLine() {
+  lineStart = null;
+  moveWithClicks(null);
 }
 
 /** While the coach plays along, the clicks keep its time, so the switch only mutes or unmutes them */
 function setTicking(isOn: boolean) {
   isTicking = isOn;
   if (isPlayingAlong()) metronome.isQuiet = !isOn;
-  else if (isOn) startTicking();
+  else if (isOn) void startTicking();
   else metronome.stop();
+  if (!isOn) stopLine();
   tick.ariaPressed = `${isOn}`;
-  tick.textContent = isOn ? 'Stop metronome' : 'Metronome';
   if (!isPlayingAlong()) count.textContent = '';
 }
 
 tick.addEventListener('click', () => setTicking(!isTicking));
 // Not through the hash, since a redraw would also reset the notes the coach has heard.
 tempo.addEventListener('change', () => {
+  const value = toTempo(tempo.value) ?? bpm;
+  const isSame = value === bpm;
+  setTempo(value);
+  if (isSame) return;
   history.replaceState(history.state, '', address(readAddress()));
   remember(location.hash);
   stopPlayAlong();
-  metronome.set(gaps());
+  // A new count-in, so that the line keeps time with the new tempo.
+  if (isTicking) void startTicking();
+});
+follow.addEventListener('change', () => {
+  history.replaceState(history.state, '', address(readAddress()));
+  remember(location.hash);
+  moveWithClicks(follow.checked ? lineStart : null);
 });
 find('#again').addEventListener('click', () => {
-  if (isTicking && find<HTMLSelectElement>('#mode').value === 'wait') startTicking();
+  if (isTicking && isAtOwnPace()) void startTicking();
 });
 
 initCoach(redraw, {
-  tempo: () => Number(tempo.value),
+  tempo: () => bpm,
   async countIn() {
+    stopLine();
     tickedSeed = readAddress().seed;
     const beats = gaps();
     const first = await metronome.start(beats, {isQuiet: !isTicking});
     return first === null ? null : first + sum(beats);
   },
-  clicks: (clicks, gap) => metronome.start([gap, gap, gap, gap], {clicks}),
+  clicks(clicks, gap) {
+    stopLine();
+    return metronome.start([gap, gap, gap, gap], {clicks});
+  },
   // The player's own metronome goes on, with a new count-in.
   stop() {
     count.textContent = '';
-    if (isTicking) startTicking();
+    if (isTicking) void startTicking();
     else metronome.stop();
   },
 });

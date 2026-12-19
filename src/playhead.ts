@@ -55,8 +55,10 @@ export class Playhead {
    * Moves the line
    * @param step the step it is at
    * @param share how far it is on the way to the next step, from 0 to 1
+   * @param isGuide the line only keeps time, and the notes are not judged by it
    */
-  show(step: number, share: number) {
+  show(step: number, share: number, isGuide = false) {
+    this.line.classList.toggle('guide', isGuide);
     const here = boxOf(this.marks[step] ?? []);
     const row = this.extentOf(step);
     if (!here || !row) return;

@@ -38,13 +38,18 @@ Every piece is planned from hand positions first and written to the published si
   the last choices for each instrument. Nothing else is stored.
 - Long pieces are split into pages that one tap, the arrow keys or a pedal can turn. On a phone they scroll.
 - A changed level is the player's own mix. It survives a new level, and each instrument keeps its own.
-- The app can listen through a microphone, an audio interface or a MIDI keyboard, on piano and guitar. It waits
-  for the notes of each step, single or together, and marks them right or wrong. It does not check rhythm. The
-  sound never leaves the browser.
+- The app can listen through a microphone, an audio interface or a MIDI keyboard, on piano and guitar. The main
+  mode is Play along: after a count-in, a line moves at the tempo and the app marks each note right, early, late
+  or missed. "At my pace" instead waits for the notes of each step and does not check rhythm. The sound never
+  leaves the browser.
 - The address holds the settings and the piece, so Back, reload and shared links work.
 - Client-side only, served as static files from Docker. The notation is drawn by abcjs.
 - A metronome clicks on each beat, louder on beat 1. Its first bar is a count-in, and each new piece or Start over
   counts in again. Each level has a starting tempo, which is our estimate, not from ABRSM. The player can change it.
+  The tempo and a Moving line switch are in a small menu beside the metronome. The line moves through the music
+  with the clicks, in grey, so that blue keeps one meaning: a note to play. A tempo change counts in again, so the
+  line keeps time. The count-in shows as a large number over the music.
+- Above the music, one button shows the settings in a short line. It opens the setup.
 - The metronome is the only sound. No playback of the music, accounts or saved history.
 - Not affiliated with ABRSM. Do not use its branding.
 
