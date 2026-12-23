@@ -98,6 +98,14 @@ a MIDI keyboard. Problems with the input, such as a blocked microphone, show und
   support MIDI. Safari does not.
 - The sound stays in the browser. It is not recorded or sent.
 
+The screen stays on while the app listens, if the browser allows it.
+
+#### Endless practice
+
+To keep playing without touching the app, turn on "Endless" in the strip above the music. A new piece appears
+4 seconds after the result of the last one shows, which leaves time to read it. With "In time", the piece starts with
+its own count-in. Close the result to stay on the piece. Turn "Endless" off to stop.
+
 #### Play along
 
 Play along is "In time", the default in the strip above the music. Press Start. After one bar of clicks

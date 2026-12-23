@@ -706,6 +706,12 @@ dialog #setup-error {
   margin: 0;
 }
 
+#result-next {
+  font-variant-numeric: tabular-nums;
+  color: var(--quiet);
+  white-space: nowrap;
+}
+
 #result .right {
   color: #15803d;
 }
