@@ -46,14 +46,16 @@ ABRSM grade.
 - All settings opens one page with every choice. The app keeps the last choices for each instrument, and for Scales.
 - Scales has its own settings page: scales, start notes, guitar shapes or piano hands, and fingering. Seven
   scales, up and down. The music screen is the same as for sight-reading.
-- Long pieces are split into pages that one tap, the arrow keys or a pedal can turn. On a phone they scroll.
+- Long pieces are one continuous scroll, never pages. The music moves up by itself during play, so that the next line
+  always shows. The arrow keys or a pedal scroll by whole lines.
 - A changed level is the player's own mix. It survives a new level, and each instrument keeps its own.
 - The app can listen through a microphone, an audio interface or a MIDI keyboard, on piano and guitar. The main
   mode is Play along: after a count-in, a line moves at the tempo and the app marks each note right, early, late
   or missed. "At my pace" instead waits for the notes of each step and does not check rhythm. The sound never
   leaves the browser.
 - While the app listens, endless practice can bring the next piece or scale a few seconds after the last one ends, with no
-  press. The screen stays on while the app listens.
+  press. In time, the player gets 8 seconds to look at the new music before the count-in.
+- The screen stays on while the music shows.
 - The address holds the settings and the piece, so Back, reload and shared links work.
 - Client-side only, served as static files from Docker or GitHub Pages. The notation is drawn by abcjs.
 - A metronome clicks on each beat, louder on beat 1. Its first bar is a count-in, and each new piece or Start over

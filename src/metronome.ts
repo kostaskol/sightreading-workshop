@@ -4,15 +4,29 @@ import {QUARTER, type Meter} from './theory.ts';
 /** In quarter notes per minute. Starts below the 40 of a mechanical metronome, for beginners */
 export const TEMPO = {min: 20, max: 208};
 
-/** A whole tempo within the range, or null when the text is not a number */
-export function toTempo(text: string | null): number | null {
-  const value = Math.round(Number(text));
+/**
+ * A whole tempo within the range, or null when the text is not a number
+ * @param rate how many of the counted notes fill a quarter note
+ */
+export function toTempo(text: string | null, rate = 1): number | null {
+  const value = Math.round(Number(text) / rate);
   if (!text?.trim() || !Number.isFinite(value)) return null;
   return Math.min(TEMPO.max, Math.max(TEMPO.min, value));
 }
 
+/** Where a bar has only one beat, the clicks count its eighth notes. One click does not give a tempo. */
+const clicksOf = ({beats}: Meter) => (beats.length > 1 ? beats : [6, 6, 6]);
+
 /** Seconds from each click to the next, through one bar. The tempo counts quarter notes in every meter. */
-export const clickGaps = ({beats}: Meter, tempo: number) => beats.map(ticks => (ticks / QUARTER) * (60 / tempo));
+export const clickGaps = (meter: Meter, tempo: number) => clicksOf(meter).map(t => (t / QUARTER) * (60 / tempo));
+
+/** The note that a click stands for, and how many of them fill a quarter note. Uneven beats count in quarter notes. */
+export function clickNote(meter: Meter): {sign: string; rate: number} {
+  const clicks = clicksOf(meter);
+  if (clicks.every(ticks => ticks === 6)) return {sign: '♪', rate: 2};
+  if (clicks.every(ticks => ticks === 18)) return {sign: '♩.', rate: 2 / 3};
+  return {sign: '♩', rate: 1};
+}
 
 /** How far ahead the clicks go to the audio clock. Timers in a busy page can run late by this much. */
 const AHEAD = 0.1;

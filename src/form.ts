@@ -15,6 +15,8 @@ export function pool(list: HTMLElement, options: Options, help?: HTMLElement, me
   const boxes = options.map(([value, text]) => {
     const {box, label} = choice('checkbox', value, text);
     list.append(label);
+    // Not on the list, since a box can move to another one.
+    box.addEventListener('change', () => validate());
     return box;
   });
   const validate = () => {
@@ -23,7 +25,6 @@ export function pool(list: HTMLElement, options: Options, help?: HTMLElement, me
     boxes[0].setCustomValidity(isEmpty ? message : '');
     help.textContent = isEmpty ? message : hint;
   };
-  list.addEventListener('change', validate);
   return {
     get: () => boxes.filter(b => b.checked).map(b => b.value),
     set(values: string[]) {

@@ -412,7 +412,8 @@ section p:empty {
   display: none;
 }
 
-section:has(:invalid) p:not(.tip) {
+section:has(:invalid) p:not(.tip),
+.menu:has(:invalid) p {
   color: #b91c1c;
 }
 
@@ -720,6 +721,12 @@ main {
   font-variant-numeric: tabular-nums;
 }
 
+/* The dot of a dotted note comes from another font, which leaves a gap. */
+#tick-note {
+  letter-spacing: -0.2em;
+  margin-right: 0.15em;
+}
+
 #beat-button {
   height: 52px;
   padding: 0 10px;
@@ -993,20 +1000,16 @@ dialog #setup-error {
   white-space: nowrap;
 }
 
-/* Over the music, which is over once the result shows. */
+/* Under the music, where it covers no notes. */
 #result {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 1;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 6px 6px 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  box-shadow: 0 8px 24px rgb(17 24 39 / 18%);
+}
+
+/* Room for the result from the start, so that the music does not change size when it shows. */
+#coach:not([hidden]) ~ .card #foot {
+  min-height: 60px;
 }
 
 #result-text {
@@ -1255,23 +1258,29 @@ h1 {
   padding-top: 16px;
 }
 
+/* The music scrolls on its own, so that the controls and the result stay in place. */
+@media (min-width: 641px) and (min-height: 600px) {
+  body:has(#practice:not([hidden])) {
+    height: 100dvh;
+  }
 
-#pager {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-left: auto;
-}
+  #practice,
+  #practice main,
+  .card:has(#frame),
+  #frame {
+    flex: 1;
+    min-height: 0;
+  }
 
-#pager [aria-disabled='true'] {
-  color: var(--quiet);
-  background: var(--page);
-  border-color: var(--line);
-  cursor: default;
-}
+  #practice main,
+  .card:has(#frame) {
+    display: flex;
+    flex-direction: column;
+  }
 
-#page {
-  white-space: nowrap;
+  #frame {
+    overflow-y: auto;
+  }
 }
 
 /* The drawing library sets inline-block, which leaves a gap under each line of music. */
@@ -1296,15 +1305,22 @@ h1 {
   fill: #15803d;
 }
 
-/* Amber, with a triangle above that points the way the note was off, for players who see colors alike. */
+/* A triangle or a cross above the note says the same as the color, for players who see colors alike. */
 #sheet .off-time {
   color: #b45309;
   fill: #b45309;
 }
 
-#sheet .timing-mark {
+#sheet .sign {
   fill: #b45309;
   stroke: none;
+}
+
+#sheet .sign.missed {
+  fill: none;
+  stroke: #dc2626;
+  stroke-width: 2px;
+  stroke-linecap: round;
 }
 
 /* The line that the notes are played with. Under the notes would be nicer, but the drawing has one layer. */
@@ -1323,17 +1339,9 @@ h1 {
   opacity: 0.7;
 }
 
-/* Hollow as well as red, for players who see red and green alike. */
 #sheet .missed {
   color: #dc2626;
-  fill: #fff;
-  stroke: #dc2626;
-  stroke-width: 1.5px;
-}
-
-#sheet .missed text {
-  fill: var(--ink);
-  stroke: none;
+  fill: #dc2626;
 }
 
 #reset-level {
@@ -1617,33 +1625,8 @@ h1 {
     font-size: 110px;
   }
 
-  #result {
-    flex-wrap: wrap;
-    padding-right: 44px;
-  }
-
-  #result-next {
-    flex-basis: 100%;
-    margin: 0;
-  }
-
-  #result-close {
-    position: absolute;
-    top: 0;
-    right: 0;
-  }
-
   .moves {
     float: none;
-  }
-
-  #pager {
-    gap: 8px;
-  }
-
-  #pager button {
-    padding: 0 9px;
-    font-size: 15px;
   }
 }
 

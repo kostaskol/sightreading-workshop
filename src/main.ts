@@ -1,15 +1,16 @@
 import abcjs, {type AbsoluteElement, type TuneObject, type VoiceItemNote} from 'abcjs';
-import {fillPages, fitSheet, toAbc} from './abc.ts';
+import {fitSheet, READABLE, toAbc} from './abc.ts';
 import {leewayOf} from './along.ts';
+import {keepAwake} from './awake.ts';
 import {isAtOwnPace, initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
 import {stepsOf, type Step} from './follow.ts';
 import {choice, find, pool, type Options} from './form.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
-  ACCOMPANIMENTS, CHORDS, COMMON, GRADES, harderKeys, INSTRUMENTS, LEVELS, nameOf, NOTES, playable, RHYTHMS,
-  TECHNIQUES, TEXTURES, THUMB, type Focus, type Grade, type Instrument, type Technique, type Texture,
+  ACCOMPANIMENTS, CHORDS, COMMON, GRADES, harderKeys, harderMeters, INSTRUMENTS, LEVELS, nameOf, NOTES, playable,
+  RHYTHMS, TECHNIQUES, TEXTURES, THUMB, type Focus, type Grade, type Instrument, type Technique, type Texture,
 } from './grades.ts';
-import {clickGaps, Metronome, TEMPO, toTempo} from './metronome.ts';
+import {clickGaps, clickNote, Metronome, TEMPO, toTempo} from './metronome.ts';
 import {
   addressOfScales, initScales, limitTonics, readScales, type ScaleAddress,
 } from './scale-setup.ts';
@@ -31,17 +32,18 @@ const title = find('#title');
 const about = find('#about');
 const summary = find('#summary');
 const sheet = find('#sheet');
-const card = sheet.parentElement!;
+const frame = find('#frame');
+const card = frame.parentElement!;
 const foot = find('#foot');
 const marks = find('#marks');
-const pager = find('#pager');
 const resetLevel = find('#reset-level');
 const cancel = find('#cancel');
 const tick = find('#tick');
 const tempo = find<HTMLInputElement>('#tempo');
 const tempoSlider = find<HTMLInputElement>('#tempo-slider');
 const follow = find<HTMLInputElement>('#follow');
-const tickTempo = find('#tick-tempo');
+const tickNote = find('#tick-note');
+const tickTempo = find('#tick-count');
 const position = find('#position');
 const quickGrade = find<HTMLSelectElement>('#quick-grade');
 const quickBars = find<HTMLSelectElement>('#quick-bars');
@@ -58,8 +60,6 @@ quickGrade.append(...GRADES.map((g, i) => new Option(g.name, `${i}`)));
 for (const select of [fields.bars, quickBars]) {
   select.append(...BAR_COUNTS.map(n => new Option(`${n} bars`, `${n}`)));
 }
-
-for (const input of [tempo, tempoSlider]) Object.assign(input, TEMPO);
 
 const keyOptions: Options = Object.entries(KEYS).map(([id, k]) => [id, k.name]);
 const meterOptions: Options = Object.keys(METERS).map(m => [m, m]);
@@ -147,7 +147,8 @@ function setFocus({techniques, moves, reach, texture, neck}: Focus) {
   for (const button of document.querySelectorAll('.reset')) button.textContent = `Reset to ${level.name}`;
   resetLevel.hidden = isLevelDefault(focus, level);
   const tooHard = harderKeys(keys.get(), getGrade(), getInstrument());
-  const warning = tooHard.length ? ` Harder than this level: ${listKeys(tooHard)}.` : '';
+  const hard = [listKeys(tooHard), ...harderMeters(meters.get(), getGrade())].filter(Boolean).join(', ');
+  const warning = hard && ` Harder than this level: ${hard}.`;
   const text = describe(focus, getGrade(), getInstrument()) + warning;
   // Screen readers read this line again on every write.
   if (summary.textContent !== text) summary.textContent = text;
@@ -298,7 +299,6 @@ function newAddress(): string {
 function newPiece() {
   asksForPiece = true;
   location.hash = newAddress();
-  scrollTo(0, 0);
 }
 
 function fillForms(settings = readAddress()): Address {
@@ -310,7 +310,7 @@ function fillForms(settings = readAddress()): Address {
   fields.fingers.checked = settings.fingers;
   keysMenu.button.textContent = nameChoice(settings.keys, id => KEYS[id].name, 'keys');
   metersMenu.button.textContent = nameChoice(settings.meters, id => id, 'time signatures');
-  setTempo(settings.tempo);
+  setTempo(settings.tempo, settings.meter);
   follow.checked = settings.line;
   setFocus(settings);
   return settings;
@@ -320,20 +320,31 @@ const nameChoice = (ids: string[], name: (id: string) => string, many: string) =
   return ids.length === 1 ? name(ids[0]) : `${ids.length} ${many}`;
 };
 
-/** A list in the top bar. It uses the choices once, when it closes. */
+/**
+ * A list in the top bar. It uses the choices once, when it closes.
+ * A new choice takes the place of a single old one, since most players want another key and not one more
+ */
 function menu(id: string, options: Options, read: () => string[], use: (values: string[]) => void) {
   const panel = find(`#${id}`);
   const button = find(`[popovertarget='${id}']`);
-  const choices = pool(panel.querySelector('.chips')!, options);
+  const choices = pool(panel.querySelector('.chips')!, options, panel.querySelector('p')!,
+    'Choose at least one. If you close the list now, your last choice stays.');
+  let isUntouched = true;
   button.style.setProperty('anchor-name', `--${id}`);
   panel.style.setProperty('position-anchor', `--${id}`);
   panel.addEventListener('beforetoggle', event => {
     if (event.newState === 'open') {
       choices.set(read());
+      isUntouched = true;
       return;
     }
     const values = choices.get();
     if (values.length && values.join() !== read().join()) use(values);
+  });
+  panel.addEventListener('change', event => {
+    const box = event.target as HTMLInputElement;
+    if (isUntouched && box.checked && read().length === 1) choices.set([box.value]);
+    isUntouched = false;
   });
   return {panel, button, choices};
 }
@@ -368,18 +379,25 @@ quickBars.addEventListener('change', () => {
   newPiece();
 });
 
-/** The tempo in use. The field can hold half-typed text */
+/** The tempo in use, in quarter notes. The field can hold half-typed text */
 let bpm = 0;
+/** What the clicks count. The tempo on the screen counts the same */
+let click = clickNote(METERS[METER]);
 
-function setTempo(value: number) {
+function setTempo(value: number, meter?: string) {
   bpm = value;
-  tempoSlider.value = `${value}`;
+  if (meter) click = clickNote(METERS[meter]);
+  const {rate} = click;
+  const range = {min: Math.ceil(TEMPO.min * rate), max: Math.floor(TEMPO.max * rate), step: Math.max(1, rate)};
+  for (const input of [tempo, tempoSlider]) Object.assign(input, range);
+  tempoSlider.value = `${Math.round(value * rate)}`;
   showTempo(tempoSlider.value);
 }
 
 function showTempo(value: string) {
   tempo.value = value;
-  tickTempo.textContent = `♩ ${value}`;
+  tickNote.textContent = click.sign;
+  tickTempo.textContent = value;
 }
 
 const MOVES: Record<number, string> = {
@@ -440,6 +458,7 @@ function show() {
   const screen = isHome() ? home : !isSettingUp() ? practice : mode === 'scales' ? scaleSetup : setup;
   const changesScreen = screen.hidden;
   for (const other of [home, setup, scaleSetup, practice]) other.hidden = other !== screen;
+  keepAwake(screen === practice);
   cover.hidden = screen === home;
   pieceHead.hidden = controls.hidden = next.hidden = screen !== practice;
   setupHead.hidden = screen === practice;
@@ -460,18 +479,20 @@ function show() {
   next.textContent = mode === 'scales' ? 'Next scale' : 'New piece';
   const music = mode === 'scales' ? showScale() : showPiece();
   store(LAST_MODE, mode);
+  if (changesScreen || music.id !== shown.id) toTop();
   if (changesScreen) {
-    scrollTo(0, 0);
     find(asksForPiece ? '#next' : '#open-setup').focus();
   }
   asksForPiece = false;
   draw(music);
-  if (isTicking && music.seed !== tickedSeed && !isPlayingAlong()) void startTicking();
+  if (isTicking && music.id !== tickedId && !isPlayingAlong()) void startTicking();
 }
 
 /** What the music screen needs to know, in both modes */
-interface Music extends Pick<Address, 'key' | 'meter' | 'fingers' | 'grade' | 'seed'> {
+interface Music extends Pick<Address, 'key' | 'meter' | 'fingers' | 'grade'> {
   piece: Piece;
+  /** Tells one piece or scale from the next */
+  id: string;
 }
 
 function showPiece(): Music {
@@ -484,24 +505,24 @@ function showPiece(): Music {
   const piece = generate(settings);
   const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
   if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
-  return {...settings, piece};
+  return {...settings, piece, id: location.hash};
 }
 
 const LAST_SCALE = 'last-scale';
 const readScaleAddress = () => readScales(pieceAddress() || recall(LAST_SCALE).slice(1));
 
-function scaleMusic(address: ScaleAddress): Music {
+function scaleMusic(address: ScaleAddress, id: string): Music {
   const {instrument, hands, fingers, at} = address;
   const drill = drillsOf(address)[at];
   const piece = writeScale(drill, instrument, hands);
-  return {piece, key: keyOf(drill), meter: METER, fingers, grade: 0, seed: at};
+  return {piece, key: keyOf(drill), meter: METER, fingers, grade: 0, id};
 }
 
 function showScale(): Music {
   const address = readScaleAddress();
   store(LAST_SCALE, location.hash);
   document.body.dataset.instrument = address.instrument;
-  setTempo(address.tempo);
+  setTempo(address.tempo, METER);
   follow.checked = address.line;
   const drills = drillsOf(address);
   const name = titleOf(drills[address.at], address.instrument);
@@ -510,7 +531,7 @@ function showScale(): Music {
   scalesMenu.button.textContent = nameChoice(address.scales, id => SCALES[id as ScaleName].name, 'scales');
   tonicsMenu.button.textContent = nameChoice(address.tonics, id => `Start note ${TONICS[id as Tonic]}`, 'start notes');
   limitTonics(tonicsMenu.panel, address.scales);
-  return scaleMusic(address);
+  return scaleMusic(address, name);
 }
 
 const showNext = () => (getMode() === 'scales' ? nextScale() : newPiece());
@@ -518,11 +539,13 @@ const showNext = () => (getMode() === 'scales' ? nextScale() : newPiece());
 function nextScale() {
   const address = readScaleAddress();
   const at = (address.at + 1) % drillsOf(address).length;
-  scrollTo(0, 0);
   if (at !== address.at) {
     asksForPiece = true;
     location.hash = addressOfScales({...address, at});
-  } else if (find('#listen').ariaPressed === 'true') find('#again').click();
+    return;
+  }
+  toTop();
+  if (find('#listen').ariaPressed === 'true') find('#again').click();
   else if (isTicking) void startTicking();
 }
 
@@ -530,7 +553,7 @@ let drawnAt = {width: 0, height: 0};
 
 let tune: TuneObject;
 
-let shown: Music;
+let shown = {id: ''} as Music;
 
 function draw(music: Music) {
   shown = music;
@@ -568,15 +591,35 @@ function playedNotes({lines}: TuneObject, steps: Step[]): {marks: Element[][]; r
   return {marks: found.map(notes => notes.flatMap(n => n.shapes)), rows: found.map(notes => notes[0]?.row ?? 0)};
 }
 
-/** Turns to the page of a note, or scrolls to it when there are no pages. */
+const prefersStill = matchMedia('(prefers-reduced-motion: reduce)');
+
+/** What moves the music. On a small screen that is the whole page, so that the controls make room */
+const scroller = () => (getComputedStyle(frame).overflowY === 'auto' ? frame : document.scrollingElement!);
+
+function toTop() {
+  scrollTo(0, 0);
+  frame.scrollTo(0, 0);
+}
+
+/** The part of the screen that shows music, from top to bottom */
+function view(): {top: number; bottom: number} {
+  if (scroller() === frame) return frame.getBoundingClientRect();
+  const isFloating = getComputedStyle(next).position === 'fixed';
+  return {top: 0, bottom: isFloating ? next.getBoundingClientRect().top : innerHeight};
+}
+
+/** Keeps the line of a note and the one after it in view, so that the player can always read ahead */
 function reveal(shape: Element) {
-  const index = pages.findIndex(lines => lines.some(line => line.contains(shape)));
-  if (index >= 0) {
-    if (index !== page) openPage(index);
-    return;
-  }
-  const {top, bottom} = shape.getBoundingClientRect();
-  if (top < 80 || bottom > innerHeight - 140) shape.scrollIntoView({block: 'center', behavior: 'smooth'});
+  const lines = [...sheet.children];
+  const at = lines.findIndex(line => line.contains(shape));
+  const {top, bottom} = view();
+  const start = lines[at].getBoundingClientRect().top;
+  const end = (lines[at + 1] ?? lines[at]).getBoundingClientRect().bottom;
+  if (start < top - 1 || end > bottom + 1) glide(start - top);
+}
+
+function glide(distance: number) {
+  scroller().scrollBy({top: distance, behavior: prefersStill.matches ? 'instant' : 'smooth'});
 }
 
 /** Draws the music at the size that fits the screen. */
@@ -584,12 +627,8 @@ function lay({piece, key, meter, fingers}: Music) {
   drawnAt = {width: innerWidth, height: innerHeight};
   const below = parseFloat(getComputedStyle(card).paddingBottom)
     + parseFloat(getComputedStyle(card.parentElement!).paddingBottom);
-  const getRoom = () => innerHeight - (sheet.getBoundingClientRect().top + scrollY) - below - foot.offsetHeight;
   marks.hidden = piece.instrument !== 'guitar' || !fingers;
-  pager.hidden = true;
-  pages = [];
-  sheet.style.minHeight = '';
-  const room = getRoom();
+  const room = innerHeight - (frame.getBoundingClientRect().top + scrollY) - below - foot.offsetHeight;
   const width = sheet.clientWidth;
   const {barsPerLine, scale} = fitSheet(piece, width, room);
   const abc = toAbc(piece, key, meter, {barsPerLine, fingers});
@@ -599,7 +638,8 @@ function lay({piece, key, meter, fingers}: Music) {
       responsive: 'resize',
       oneSvgPerLine,
       staffwidth: width / size - side * 2,
-      paddingtop: 3, paddingbottom: 0, paddingleft: side, paddingright: side,
+      // Room for a sign above the highest finger number.
+      paddingtop: 12, paddingbottom: 0, paddingleft: side, paddingright: side,
     } as const;
     [tune] = abcjs.renderAbc(sheet, abc, options);
     return sheet.querySelector('svg')!.viewBox.baseVal.height * size;
@@ -607,43 +647,13 @@ function lay({piece, key, meter, fingers}: Music) {
   const height = render(scale);
   // High and low notes make some pieces taller than estimated.
   if (height <= room) return;
-  if (height < room * 1.25) {
-    render((scale * room) / height);
+  const smaller = (scale * room) / height;
+  if (smaller >= READABLE || height < room * 1.25) {
+    render(smaller);
     return;
   }
   render(scale, true);
-  pager.hidden = false;
-  const lines = [...sheet.children] as HTMLElement[];
-  const heights = lines.map(line => line.getBoundingClientRect().height);
-  const filled = fillPages(heights, getRoom());
-  // Scrolling beats a page turn every bar or two, which is all that a phone has room for.
-  if (filled[0].length < 2 || filled[0].length * barsPerLine < 4) {
-    pager.hidden = true;
-    return;
-  }
-  pages = filled.map(page => page.map(i => lines[i]));
-  sheet.style.minHeight = `${Math.max(...pages.map(page => sum(page.map(line => line.offsetHeight))))}px`;
-  openPage(0);
 }
-
-let pages: HTMLElement[][] = [];
-let page = 0;
-
-function openPage(index: number) {
-  if (!pages[index]) return;
-  page = index;
-  pages.forEach((lines, i) => lines.forEach(line => (line.hidden = i !== page)));
-  find('#page').textContent = `Page ${page + 1} of ${pages.length}`;
-  find('#page-back').ariaDisabled = `${page === 0}`;
-  find('#page-on').ariaDisabled = `${page === pages.length - 1}`;
-}
-
-find('#page-back').addEventListener('click', () => openPage(page - 1));
-find('#page-on').addEventListener('click', () => openPage(page + 1));
-sheet.addEventListener('click', event => {
-  const {left, width} = sheet.getBoundingClientRect();
-  openPage(page + (event.clientX < left + width / 3 ? -1 : 1));
-});
 
 // Page-turn pedals send these keys.
 const TURNS: Record<string, number> = {ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1};
@@ -651,9 +661,15 @@ const TURNS: Record<string, number> = {ArrowRight: 1, PageDown: 1, ArrowLeft: -1
 addEventListener('keydown', event => {
   const turn = TURNS[event.key];
   const isBusy = (event.target as HTMLElement).closest?.('select, input, [popover]');
-  if (!turn || practice.hidden || !pages.length || isBusy || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (!turn || practice.hidden || isBusy || event.ctrlKey || event.metaKey || event.altKey) return;
   event.preventDefault();
-  openPage(page + turn);
+  const {top, bottom} = view();
+  const lines = [...sheet.children].map(line => line.getBoundingClientRect());
+  // The line that the edge of the screen cuts off comes next, so no line is skipped or split.
+  const after = lines.find(line => line.bottom > bottom + 1 && line.top > top + 1);
+  const before = lines.findLast(line => line.top < top - 1 && line.bottom < bottom - 1);
+  if (turn > 0 && after) glide(after.top - top);
+  if (turn < 0 && before) glide(before.bottom - bottom);
 });
 
 /** Phone browsers change height as their toolbars hide. Redrawing then would move the music during play. */
@@ -748,7 +764,7 @@ const fillScales = initScales(changeScale);
 
 const metronome = new Metronome((beat, isCountIn) => (count.textContent = isCountIn ? `${beat + 1}` : ''));
 /** The piece the count-in was for. A new piece gets its own count-in. */
-let tickedSeed = 0;
+let tickedId = '';
 /** The player turned the metronome on. Playing along also counts in with it, without this */
 let isTicking = false;
 /** When the first beat after the player's own count-in sounds, on the audio clock */
@@ -759,7 +775,8 @@ function gaps() {
 }
 
 async function startTicking() {
-  tickedSeed = shown.seed;
+  tickedId = shown.id;
+  stopLine();
   const beats = gaps();
   const first = await metronome.start(beats);
   if (first === null) return;
@@ -797,7 +814,7 @@ function saveSound() {
 
 // Not through the hash, since a redraw would also reset the notes the coach has heard.
 function changeTempo(text: string) {
-  const value = toTempo(text) ?? bpm;
+  const value = toTempo(text, click.rate) ?? bpm;
   const isSame = value === bpm;
   setTempo(value);
   if (isSame) return;
@@ -808,8 +825,9 @@ function changeTempo(text: string) {
 }
 
 tempo.addEventListener('change', () => changeTempo(tempo.value));
-find('#slower').addEventListener('click', () => changeTempo(`${bpm - 1}`));
-find('#faster').addEventListener('click', () => changeTempo(`${bpm + 1}`));
+for (const [id, turn] of [['#slower', -1], ['#faster', 1]] as const) {
+  find(id).addEventListener('click', () => changeTempo(`${Number(tempoSlider.value) + turn * Number(tempo.step)}`));
+}
 // A drag only shows the number, since each new tempo starts the count-in again.
 tempoSlider.addEventListener('input', () => showTempo(tempoSlider.value));
 tempoSlider.addEventListener('change', () => changeTempo(tempoSlider.value));
@@ -825,7 +843,7 @@ initCoach(redraw, {
   tempo: () => bpm,
   async countIn() {
     stopLine();
-    tickedSeed = shown.seed;
+    tickedId = shown.id;
     const beats = gaps();
     const first = await metronome.start(beats, {isQuiet: !isTicking});
     return first === null ? null : first + sum(beats);
