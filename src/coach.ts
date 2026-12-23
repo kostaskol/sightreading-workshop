@@ -21,6 +21,8 @@ const again = find('#again');
 const pace = find('#pace');
 const checkDelay = find('#delay');
 const sound = find('#sound');
+const endless = find<HTMLInputElement>('#endless');
+const nextText = find('#result-next');
 const setup = find<HTMLDialogElement>('#sound-setup');
 const hint = find('#delay-hint');
 
@@ -30,6 +32,8 @@ const PAUSE = 0.012;
 const PATIENCE = 6;
 /** Loudness of a guitar that is barely heard. */
 const FAINT = 0.0015;
+/** Seconds that a result stays before the next piece in endless practice. Its longest text takes about 3.5 to read */
+const REST = 4;
 
 
 /** The music on the page, as the coach needs it. */
@@ -62,6 +66,7 @@ export interface Band {
 }
 
 let band: Band;
+let askForPiece = () => {};
 let sheet: Sheet = {steps: [], ticks: [], marks: [], rows: [], leeway: 0.1, useFlats: false, reveal: () => {}};
 let follower = new Follower([]);
 let playhead = new Playhead([], []);
@@ -93,6 +98,10 @@ let checking: {clicks: number[]; heard: number[]} | null = null;
 /** Counts runs, so that a count-in that ends late cannot start one that was stopped */
 let runs = 0;
 let loop = 0;
+/** Asks for the next piece in endless practice */
+let nextTimer = 0;
+/** The next new piece comes from endless practice, so it starts without a press */
+let isChained = false;
 let lastPluck = 0;
 /** Triangles that show which way a note was off the beat */
 let pointers: Element[] = [];
@@ -142,6 +151,30 @@ function showResult(...parts: [text: string, grade: Grade][]) {
   }));
   resultText.replaceChildren(title, ...spans);
   result.hidden = false;
+}
+
+/** In endless practice, counts down beside the result, then asks for a new piece */
+function scheduleNext() {
+  cancelNext();
+  if (!endless.checked) return;
+  let left = REST;
+  const showLeft = () => (nextText.textContent = `New piece in ${left} s`);
+  showLeft();
+  nextText.hidden = false;
+  nextTimer = setInterval(() => {
+    if (--left > 0) {
+      showLeft();
+      return;
+    }
+    cancelNext();
+    isChained = true;
+    askForPiece();
+  }, 1000);
+}
+
+function cancelNext() {
+  clearInterval(nextTimer);
+  nextText.hidden = true;
 }
 
 function paint() {
@@ -196,6 +229,7 @@ function showButtons() {
 /** Ends a run or a delay check, and the clicks that came with it */
 function stopRun() {
   const wasBusy = run || checking;
+  cancelNext();
   if (checking) showCheck('', 'Calibrate');
   runs++;
   run = null;
@@ -307,6 +341,7 @@ function endRun() {
     ...(off.length ? [[`${off.length} early or late`, 'off-time'] as [string, Grade]] : []),
     ...(bad ? [[`${bad} missed or wrong`, 'wrong'] as [string, Grade]] : []),
   );
+  scheduleNext();
   showButtons();
   paint();
 }
@@ -398,7 +433,10 @@ export function showSheet(next: Sheet) {
   playhead.hide();
   playhead = new Playhead(next.marks, next.rows);
   if (!isSame) {
+    const isNext = isChained;
+    isChained = false;
     restart();
+    if (isNext && isOn() && mode === 'along') void startRun();
     return;
   }
   paint();
@@ -415,6 +453,7 @@ function react(verdict: Verdict | null) {
   if (verdict.isRight && at < notes.length) revealNext();
   else if (at === notes.length) {
     showResult([`${notes.length - missed.size} of ${notes.length} right the first time`, 'right']);
+    scheduleNext();
   }
   paint();
   showButtons();
@@ -464,6 +503,7 @@ async function fillInputs(current: string, mine = session) {
 const STORED = 'sound-input';
 const MODE = 'listen-mode';
 const DELAYS = 'input-delays';
+const ENDLESS = 'endless';
 
 /** Seconds that an input hears notes late, as the delay check measured it */
 function delayOf(id: string): number {
@@ -608,11 +648,32 @@ async function startKeys(mine: number, isSwitch: boolean) {
   await fillInputs(MIDI, mine);
 }
 
+let wakeLock: WakeLockSentinel | null = null;
+
+/** Keeps the screen on while the coach listens, since the player does not touch it */
+async function keepAwake() {
+  if (!isOn()) {
+    void wakeLock?.release();
+    wakeLock = null;
+    return;
+  }
+  if (document.hidden || (wakeLock && !wakeLock.released)) return;
+  try {
+    const lock = await navigator.wakeLock.request('screen');
+    // Listening can stop, or another request can win, while this one waits.
+    if (!isOn() || (wakeLock && !wakeLock.released)) void lock.release();
+    else wakeLock = lock;
+  } catch {
+    // Old browsers and low battery refuse. The screen then sleeps as usual.
+  }
+}
+
 function setOn(isListening: boolean) {
   strip.hidden = !isListening;
   button.ariaPressed = `${isListening}`;
   if (isListening) void start();
   else closeMic();
+  void keepAwake();
   paint();
 }
 
@@ -633,10 +694,12 @@ export function stopPlayAlong() {
 }
 
 /**
- * `onResize` runs when the strip above the music opens or closes. `clicks` is the metronome of the page
+ * `onResize` runs when the strip above the music opens or closes. `clicks` is the metronome of the page.
+ * `newPiece` puts a new piece on the page, for endless practice
  */
-export function initCoach(onResize: () => void, clicks: Band) {
+export function initCoach(onResize: () => void, clicks: Band, newPiece: () => void) {
   band = clicks;
+  askForPiece = newPiece;
   try {
     if (localStorage.getItem(MODE) === 'wait') mode = 'wait';
   } catch {}
@@ -648,8 +711,21 @@ export function initCoach(onResize: () => void, clicks: Band) {
     } catch {}
     restart();
   });
+  try {
+    endless.checked = localStorage.getItem(ENDLESS) === 'on';
+  } catch {}
+  endless.addEventListener('change', () => {
+    try {
+      localStorage.setItem(ENDLESS, endless.checked ? 'on' : 'off');
+    } catch {}
+    if (!result.hidden) scheduleNext();
+  });
   checkDelay.addEventListener('click', () => void startCheck());
-  sound.addEventListener('click', () => setup.showModal());
+  sound.addEventListener('click', () => {
+    // A new piece must not start behind the dialog.
+    cancelNext();
+    setup.showModal();
+  });
   find('#sound-close').addEventListener('click', () => setup.close());
   find('#delay-hint-check').addEventListener('click', () => {
     hint.hidePopover();
@@ -660,6 +736,7 @@ export function initCoach(onResize: () => void, clicks: Band) {
   setup.addEventListener('close', () => {
     if (checking) stopRun();
     showCheck('', 'Calibrate');
+    if (!result.hidden) scheduleNext();
   });
   // A click on the backdrop lands on the dialog itself, outside its box.
   setup.addEventListener('click', event => {
@@ -668,8 +745,13 @@ export function initCoach(onResize: () => void, clicks: Band) {
       event.clientY >= box.top && event.clientY <= box.bottom;
     if (event.target === setup && !isInside) setup.close();
   });
-  find('#result-close').addEventListener('click', () => (result.hidden = true));
+  find('#result-close').addEventListener('click', () => {
+    cancelNext();
+    result.hidden = true;
+  });
   button.addEventListener('click', () => setOn(!isOn()));
+  // The browser drops the lock when the page is hidden.
+  document.addEventListener('visibilitychange', () => void keepAwake());
   // Messages can wrap onto a second line, which leaves less room for the music.
   let height = 0;
   new ResizeObserver(() => {

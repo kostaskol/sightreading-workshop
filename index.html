@@ -265,6 +265,10 @@
                 </div>
               </div>
             </div>
+            <label class="switch" title="A new piece follows each one by itself">
+              <input type="checkbox" role="switch" id="endless" />
+              Endless
+            </label>
             <button type="button" id="sound" aria-haspopup="dialog">
               <span id="sound-name">Microphone</span><span class="delay-value"></span>
               <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
@@ -278,6 +282,7 @@
           <output id="count" aria-hidden="true"></output>
           <div id="result" role="status" hidden>
             <p id="result-text"></p>
+            <span id="result-next" aria-live="off" hidden></span>
             <button type="button" class="plain" id="result-close" aria-label="Close the result">×</button>
           </div>
           <div id="sheet"></div>

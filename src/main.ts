@@ -734,7 +734,7 @@ initCoach(redraw, {
     if (isTicking) void startTicking();
     else metronome.stop();
   },
-});
+}, newPiece);
 addEventListener('hashchange', show);
 addEventListener('resize', () => requestAnimationFrame(redrawIfResized));
 
