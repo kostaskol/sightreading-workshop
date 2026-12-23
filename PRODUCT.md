@@ -45,7 +45,7 @@ Every piece is planned from hand positions first and written to the published si
 - While the app listens, endless practice can bring the next piece a few seconds after the last one ends, with no
   press. The screen stays on while the app listens.
 - The address holds the settings and the piece, so Back, reload and shared links work.
-- Client-side only, served as static files from Docker. The notation is drawn by abcjs.
+- Client-side only, served as static files from Docker or GitHub Pages. The notation is drawn by abcjs.
 - A metronome clicks on each beat, louder on beat 1. Its first bar is a count-in, and each new piece or Start over
   counts in again. Each level has a starting tempo, which is our estimate, not from ABRSM. The player can change it.
   The tempo and a Moving line switch are in a small menu beside the metronome. The line moves through the music
