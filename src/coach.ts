@@ -158,7 +158,7 @@ function scheduleNext() {
   cancelNext();
   if (!endless.checked) return;
   let left = REST;
-  const showLeft = () => (nextText.textContent = `New piece in ${left} s`);
+  const showLeft = () => (nextText.textContent = `${find('#next').textContent} in ${left} s`);
   showLeft();
   nextText.hidden = false;
   nextTimer = setInterval(() => {
@@ -174,6 +174,7 @@ function scheduleNext() {
 
 function cancelNext() {
   clearInterval(nextTimer);
+  isChained = false;
   nextText.hidden = true;
 }
 

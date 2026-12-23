@@ -110,9 +110,9 @@ The screen stays on while the app listens, if the browser allows it.
 
 #### Endless practice
 
-To keep playing without touching the app, turn on "Endless" in the strip above the music. A new piece appears
-4 seconds after the result of the last one shows, which leaves time to read it. With "In time", the piece starts with
-its own count-in. Close the result to stay on the piece. Turn "Endless" off to stop.
+To keep playing without touching the app, turn on "Endless" in the strip above the music. A new piece or scale
+appears 4 seconds after the result of the last one shows, which leaves time to read it. With "In time", it starts with
+its own count-in. Close the result to stay on the music. Turn "Endless" off to stop.
 
 #### Play along
 

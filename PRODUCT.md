@@ -52,7 +52,7 @@ ABRSM grade.
   mode is Play along: after a count-in, a line moves at the tempo and the app marks each note right, early, late
   or missed. "At my pace" instead waits for the notes of each step and does not check rhythm. The sound never
   leaves the browser.
-- While the app listens, endless practice can bring the next piece a few seconds after the last one ends, with no
+- While the app listens, endless practice can bring the next piece or scale a few seconds after the last one ends, with no
   press. The screen stays on while the app listens.
 - The address holds the settings and the piece, so Back, reload and shared links work.
 - Client-side only, served as static files from Docker or GitHub Pages. The notation is drawn by abcjs.

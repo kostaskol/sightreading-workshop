@@ -513,6 +513,8 @@ function showScale(): Music {
   return scaleMusic(address);
 }
 
+const showNext = () => (getMode() === 'scales' ? nextScale() : newPiece());
+
 function nextScale() {
   const address = readScaleAddress();
   const at = (address.at + 1) % drillsOf(address).length;
@@ -665,10 +667,7 @@ function redraw() {
   draw(shown);
 }
 
-next.addEventListener('click', () => {
-  if (getMode() === 'scales') nextScale();
-  else newPiece();
-});
+next.addEventListener('click', showNext);
 setup.addEventListener('submit', event => {
   event.preventDefault();
   newPiece();
@@ -841,7 +840,7 @@ initCoach(redraw, {
     if (isTicking) void startTicking();
     else metronome.stop();
   },
-}, newPiece);
+}, showNext);
 addEventListener('hashchange', show);
 addEventListener('resize', () => requestAnimationFrame(redrawIfResized));
 
