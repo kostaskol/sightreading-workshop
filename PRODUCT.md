@@ -38,11 +38,13 @@ ABRSM grade.
 - Settings: instrument, level (Initial to Grade 8), one or more keys, one or more time signatures, 8 to 32 bars,
   finger numbers on or off. With several keys or times selected, each new piece picks one of each at random.
 - Each level shows an estimate of years of experience and a plain summary. The estimates are ours, not from ABRSM.
-- The app opens on a screen that asks for the mode: Sight-reading or Scales. Back in each setup returns to it. A link
-  to a piece or a scale skips it.
-- Sight-reading has a three-step setup that shows the last choices. One press on Start now skips it. The app keeps the
-  last choices for each instrument, and for Scales.
-- Scales has one setup screen: instrument, scales, start notes, guitar shapes or piano hands, and fingering. Seven
+- Each visit without a link to music opens the home page: instrument, then Sight-reading or Scales. A mode always opens
+  its settings first, filled in with the last choices. Start shows the music.
+- A house button on the music and settings screens opens the home page. The instrument and the mode change only there.
+  The lists in the top bar change the level, keys, time signatures and length, or the scales and start notes. A change
+  there starts new music at once.
+- All settings opens one page with every choice. The app keeps the last choices for each instrument, and for Scales.
+- Scales has its own settings page: scales, start notes, guitar shapes or piano hands, and fingering. Seven
   scales, up and down. The music screen is the same as for sight-reading.
 - Long pieces are split into pages that one tap, the arrow keys or a pedal can turn. On a phone they scroll.
 - A changed level is the player's own mix. It survives a new level, and each instrument keeps its own.
@@ -56,17 +58,19 @@ ABRSM grade.
 - Client-side only, served as static files from Docker or GitHub Pages. The notation is drawn by abcjs.
 - A metronome clicks on each beat, louder on beat 1. Its first bar is a count-in, and each new piece or Start over
   counts in again. Each level has a starting tempo, which is our estimate, not from ABRSM. The player can change it.
-  The tempo and a Moving line switch are in a small menu beside the metronome. The line moves through the music
-  with the clicks, in grey, so that blue keeps one meaning: a note to play. A tempo change counts in again, so the
-  line keeps time. The count-in shows as a large number over the music.
-- Above the music, one button shows the settings in a short line. It opens the setup.
+  A tempo slider, a number box with − and + buttons, and a Moving line switch are in a small menu beside the
+  metronome, at the top.
+  The line moves through the music with the clicks, in grey, so that blue keeps one meaning: a note to play. A tempo
+  change counts in again, so the line keeps time. The count-in shows as a large number over the music.
 - The metronome is the only sound. No playback of the music, accounts or saved history.
 - Not affiliated with ABRSM. Do not use its branding.
 
 ## Brand Commitments
 
-- The owner chose the familiar look: a clean white app on a light grey page with one blue button. Keep to what people
-  already know from good everyday web tools.
+- One calm color for each instrument (pale blue for piano, pale green for guitar) behind the title and controls. The
+  music sits on a white sheet with round top corners. Main controls are round. The owner asked for fewer rectangles
+  and for ideas from Sight Reading Factory on 2026-12-23. Do not copy its logo, colors or icons.
+- Controls stay the familiar ones from good everyday web tools.
 - The names "Piano sight-reading" and "Guitar sight-reading" are plain descriptions.
 
 ## Product Principles

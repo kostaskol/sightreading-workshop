@@ -3,7 +3,8 @@
 Makes short piano or guitar pieces for sight-reading practice. Each press of "New piece" writes a new one.
 A second mode teaches scales on both instruments.
 
-The first screen asks what you want to practise. To change the mode later, open the setup and press Back.
+The app opens on the home page. Choose the instrument and the mode, check the settings, then press Start. The settings
+start from your last choices. The house button returns to the home page.
 A link to a piece or a scale goes straight to the music.
 
 ## Run
@@ -39,9 +40,8 @@ Guitar levels follow the table in the ABRSM Guitar syllabus from 2019. That tabl
 Initial level is our own.
 The years of experience are estimates. ABRSM does not publish them.
 
-Sight-reading opens on "Practice setup", which has three steps: instrument, key and time, then level, then techniques.
-Press Next to continue, or "Start now" to skip the rest. The next visit starts from your last choices.
-Above the music, one button shows your settings, such as "Grade 2, C major, 4/4, 8 bars". Press it to change them.
+The top bar has lists for the level, key, time signature and length. A change there starts a new piece. "All settings"
+opens the full list, with techniques and fingering.
 
 Open "More options" for every technique. A level is a starting point. You can select any rhythm, chord or
 left-hand pattern, and set how often the hands move. A piece uses only the techniques you select.
@@ -97,7 +97,7 @@ a MIDI keyboard. Problems with the input, such as a blocked microphone, show und
 - A step that you play again while all its notes still ring passes when only part of it sounds.
 - It is least sure about the lowest notes and about notes faster than about 4 a second.
 - If the app does not go on, let the notes fade and play the step again.
-- Opening Practice setup turns listening off.
+- Opening All settings turns listening off.
 - Pick your microphone or audio interface in the list above the music. Steady room noise, such as a fan, is
   measured and ignored. On guitar, use a clean sound, without distortion.
 - Browsers allow the microphone only on `localhost` or `https` addresses.

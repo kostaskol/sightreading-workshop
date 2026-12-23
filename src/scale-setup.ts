@@ -65,6 +65,20 @@ export function addressOfScales({instrument, scales, tonics, shapes, hands, fing
   });
 }
 
+/** Turns off the start notes that none of the scales can use */
+export function limitTonics(list: HTMLElement, scales: ScaleName[]) {
+  const possible: string[] = tonicsFor(scales);
+  for (const box of list.querySelectorAll('input')) box.disabled = scales.length > 0 && !possible.includes(box.value);
+}
+
+function setScaleInstrument(instrument: Instrument) {
+  document.body.dataset.instrument = instrument;
+  // A hidden box that is not valid would stop the form with no message.
+  for (const box of document.querySelectorAll<HTMLInputElement>('#shapes input')) {
+    box.disabled = instrument !== 'guitar';
+  }
+}
+
 type FormChoices = Choices & Pick<ScaleAddress, 'fingers'>;
 
 /**
@@ -75,7 +89,7 @@ type FormChoices = Choices & Pick<ScaleAddress, 'fingers'>;
 export function initScales(onStart: (choices: FormChoices) => void): (choices: FormChoices) => void {
   const form = find<HTMLFormElement>('#scale-setup');
   const fields = form.elements as unknown as {
-    'scale-instrument': RadioNodeList; hands: RadioNodeList; fingers: HTMLInputElement;
+    hands: RadioNodeList; fingers: HTMLInputElement;
   };
   const radios = (list: HTMLElement, name: string, options: Record<string, string>) => {
     list.append(...Object.entries(options).map(([value, text]) => {
@@ -85,35 +99,21 @@ export function initScales(onStart: (choices: FormChoices) => void): (choices: F
     }));
   };
   const boxes = (id: string, options: Options, message: string) => pool(find(id), options, find(`${id}-help`), message);
-  radios(find('#scale-instruments'), 'scale-instrument', INSTRUMENTS);
   radios(find('#hands'), 'hands', HANDS);
   const scales = boxes('#scales', Object.entries(SCALES).map(([id, s]) => [id, s.name]), 'Choose at least one scale.');
   const tonics = boxes('#tonics', Object.entries(TONICS), 'Choose at least one start note.');
   const shapes = boxes('#shapes', SHAPES.map(n => [`${n}`, `Shape ${n}`]), 'Choose at least one shape.');
 
-  const limitTonics = () => {
+  find('#scales').addEventListener('change', () => {
     const chosen = scales.get() as ScaleName[];
-    const possible: string[] = tonicsFor(chosen);
-    for (const box of document.querySelectorAll<HTMLInputElement>('#tonics input')) {
-      box.disabled = chosen.length > 0 && !possible.includes(box.value);
-    }
-    if (chosen.length) tonics.set(tonics.get().filter(tonic => possible.includes(tonic)));
-  };
-  find('#scales').addEventListener('change', limitTonics);
-
-  const setInstrument = (instrument: string) => {
-    document.body.dataset.instrument = instrument;
-    // A hidden box that is not valid would stop the form with no message.
-    for (const box of document.querySelectorAll<HTMLInputElement>('#shapes input')) {
-      box.disabled = instrument !== 'guitar';
-    }
-  };
-  find('#scale-instruments').addEventListener('change', () => setInstrument(fields['scale-instrument'].value));
+    limitTonics(find('#tonics'), chosen);
+    if (chosen.length) tonics.set(tonics.get().filter(tonic => (tonicsFor(chosen) as string[]).includes(tonic)));
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     const chosen = shapes.get().map(Number);
     onStart({
-      instrument: fields['scale-instrument'].value as Instrument,
+      instrument: document.body.dataset.instrument as Instrument,
       scales: scales.get() as ScaleName[],
       tonics: tonics.get() as Tonic[],
       shapes: chosen.length ? chosen : [1],
@@ -122,13 +122,12 @@ export function initScales(onStart: (choices: FormChoices) => void): (choices: F
     });
   });
   return choices => {
-    fields['scale-instrument'].value = choices.instrument;
     fields.hands.value = choices.hands;
     fields.fingers.checked = choices.fingers;
     scales.set(choices.scales);
     tonics.set(choices.tonics);
-    limitTonics();
+    limitTonics(find('#tonics'), choices.scales);
     shapes.set(choices.shapes.map(String));
-    setInstrument(choices.instrument);
+    setScaleInstrument(choices.instrument);
   };
 }
