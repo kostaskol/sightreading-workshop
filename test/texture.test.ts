@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {fingering} from '../src/abc.ts';
 import {generate, type Event, type Piece} from '../src/generate.ts';
 import {GRADES} from '../src/grades.ts';
 import {degreeOf, isTone, KEYS, semitone} from '../src/theory.ts';
@@ -17,12 +16,11 @@ function* textured(texture: 'line' | 'chords'): Generator<Piece> {
   }
 }
 
-test('a Bach-style left hand is a melody that answers and agrees with the right', () => {
-  const counts = {meetings: 0, clashes: 0, perfects: 0, outside: 0, unresolved: 0, answers: 0, echoes: 0};
+test('a Bach-style left hand is a melody that agrees with the right', () => {
+  const counts = {meetings: 0, clashes: 0, perfects: 0, outside: 0, unresolved: 0};
   for (const piece of textured('line')) {
     const {key, bars} = piece;
-    const leaps = (events: Event[]) => events.slice(1).map((e, i) => e.notes[0].step - events[i].notes[0].step);
-    for (const [i, {left, right, chords}] of bars.entries()) {
+    for (const {left, right, chords} of bars) {
       assert.ok(left.every(e => e.notes.length <= 1));
       const times = [...new Set([...left, ...right].map(e => e.t))].sort((a, b) => a - b);
       let before: number[] = [];
@@ -46,19 +44,37 @@ test('a Bach-style left hand is a melody that answers and agrees with the right'
         counts.outside++;
         if (Math.abs(line[n + 1].notes[0].step - e.notes[0].step) !== 1) counts.unresolved++;
       });
-      if (i !== 1) continue;
-      const tune = bars[0].right.filter(e => e.notes.length);
-      assert.deepEqual(line.map(e => e.t), tune.map(e => e.t), 'the answer keeps the rhythm of the opening');
-      const echo = leaps(line);
-      const call = leaps(tune.map(e => ({...e, notes: [e.notes.at(-1)!]})));
-      counts.answers += call.length;
-      counts.echoes += call.filter((leap, n) => Math.sign(leap) === Math.sign(echo[n])).length;
     }
   }
   assert.ok(counts.clashes / counts.meetings < 0.01);
   assert.ok(counts.perfects / counts.meetings < 0.01);
   assert.ok(counts.unresolved / counts.outside < 0.01);
-  assert.ok(counts.echoes / counts.answers > 0.6);
+});
+
+test('a Bach-style left hand echoes the right in a few pieces', () => {
+  let pieces = 0;
+  let alike = 0;
+  let steps = 0;
+  const count = 300;
+  for (let seed = 0; seed < count; seed++) {
+    const {bars} = generate({texture: 'line', grade: 3, key: 'C', meter: '4/4', bars: 8, seed});
+    const rhythm = (events: Event[]) => events.map(e => `${e.dur}${!e.notes.length}`).join();
+    const leaps = (events: Event[]) => {
+      const heights = events.flatMap(e => e.notes.at(-1)?.step ?? []);
+      return heights.slice(1).map((h, i) => Math.sign(h - heights[i]));
+    };
+    const echoes = bars.slice(1).flatMap(({left}, i) => {
+      const {right} = bars[i];
+      return right.length > 4 && rhythm(left) === rhythm(right) ? [[leaps(left), leaps(right)]] : [];
+    });
+    if (echoes.length) pieces++;
+    for (const [echo, call] of echoes) {
+      steps += call.length;
+      alike += call.filter((leap, i) => leap === echo[i]).length;
+    }
+  }
+  assert.ok(pieces / count > 0.05 && pieces / count < 0.3, `${pieces} of ${count} pieces have an echo`);
+  assert.ok(alike / steps > 0.6, `${alike} of ${steps} steps go the same way`);
 });
 
 test('a full-chord left hand has whole chords, pauses and varied rhythms, and moves smoothly', () => {
@@ -74,7 +90,6 @@ test('a full-chord left hand has whole chords, pauses and varied rhythms, and mo
     const shapes = bars.flatMap(b => b.left.map(e => e.notes.map(n => n.step))).filter(s => s.length);
     for (const [i, shape] of shapes.entries()) {
       assert.ok(new Set(shape.map(s => degreeOf(key, s))).size >= 3);
-      assert.equal(new Set(fingering(shape, [17, 24], 'left')).size, shape.length);
       if (!i || shape.join() === shapes[i - 1].join()) continue;
       travel += Math.abs(average(shape) - average(shapes[i - 1]));
       changes++;

@@ -34,6 +34,7 @@ docker compose --profile dev up -d dev
 Piano levels follow the sight-reading parameters in the ABRSM Piano Practical Grades syllabus, 2025-2026.
 Guitar levels follow the table in the ABRSM Guitar syllabus from 2019. That table starts at Grade 1, so the guitar
 Initial level is our own.
+Grade 1 differs from ABRSM in one way: while one hand has the tune, the other sometimes holds a note.
 The years of experience are estimates. ABRSM does not publish them.
 
 The top bar has lists for the level, key, time signature and length. A change there starts a new piece. "All settings"
@@ -57,12 +58,16 @@ other time signature, it counts quarter notes. If a new piece has another time s
 "Left hand" changes the whole left-hand part:
 
 - Simple accompaniment: each section uses one of the selected patterns.
-- Bach-style melody: the left hand repeats the opening tune, then moves while the right hand holds.
+- Bach-style melody: the left hand has its own tune. It moves while the right hand holds. In a few
+  pieces it echoes one bar of the right hand.
 - Full chords: whole chords with pauses between them, each close to the one before it.
   The left hand covers an octave. Higher levels add offbeat rhythms and new shapes of the same chord.
   From Grade 7, a hand that covers an octave also gets four-note chords.
 
 A new level keeps this choice.
+
+Finger numbers appear only where they help: at the start, where the thumb passes and where the hand jumps. Between them,
+use the next finger for the next key. The app works out the fingers from the notes. Other fingerings can work too.
 
 ### Guitar
 
@@ -177,13 +182,21 @@ minor. The metronome and "Listen to me" work as they do for a piece.
 
 ## How a piece is made
 
-1. Four-bar phrases follow a form such as AABA. A repeated phrase reuses its first two bars.
-2. Each phrase gets chords that lead to a half cadence or a full cadence.
-3. The left hand plays the chords in one of the chosen patterns, plays full chords, or gets its own melody.
-4. Each hand gets a position on the keyboard or the neck and moves as often as you choose.
-5. The right hand, or the guitar, gets a melody inside its position. Strong beats use chord notes. Other notes move by
-   step.
-6. If a chosen technique is missing, the app writes the piece again, up to 40 times. After that, it tries 20 more times
+1. Each piece gets its own plan. Phrases have 2 to 6 bars. Some end on a long note, and others run on.
+2. Patterns almost never repeat. In each tune, a bar with three or more notes gets a rhythm that the piece has not used.
+   Phrases also start with different rhythms. If a long piece runs out of rhythms, the notes take a new
+   shape.
+3. A standard level uses only a few of its techniques in one piece: one at Grade 2, seven at Grade 8. It also limits
+   beats with fast notes: about one in 8 bars at Grade 3, six at Grade 8. Your own mix uses all its techniques and has
+   no such limit.
+4. Each phrase gets chords that lead to its ending. The last phrase ends on the key note.
+5. The left hand plays the chords in one of the chosen patterns, plays full chords, or gets its own melody.
+6. Each hand gets a position on the keyboard or the neck and moves as often as you choose.
+   Up to Grade 4, only one hand moves at a time.
+7. The right hand, or the guitar, gets a melody inside its position. Each phrase has a high or a low point. Strong beats
+   use chord notes. Other notes move by step. The two hands avoid seconds, sevenths and ninths with each other.
+   From Grade 3, repeated notes slowly disappear.
+8. If a chosen technique is missing, the app writes the piece again, up to 40 times. After that, it tries 20 more times
    and puts the missing techniques in on purpose.
 
 The page address holds the settings and the seed, so a link always opens the same piece.

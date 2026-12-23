@@ -44,7 +44,7 @@ export const THUMB = {
 /** What the left hand does through the whole piece. */
 export const TEXTURES = {
   patterns: {name: 'Simple accompaniment', note: 'Patterns such as broken chords. Change them under Techniques.'},
-  line: {name: 'Bach-style melody', note: 'A second tune that echoes the right hand.'},
+  line: {name: 'Bach-style melody', note: 'A second tune that rarely echoes the right hand.'},
   chords: {name: 'Full chords', note: 'Whole chords with rests between them.'},
 };
 
@@ -89,12 +89,15 @@ export interface Grade extends Omit<Focus, 'texture'> {
   chromatic: number;
   /** Chance of extra notes under a right-hand beat. */
   chords: number;
+  /** Chance that the resting hand holds a note while the other hand has the tune. */
+  joins?: number;
   /** Starting metronome speed, in quarter notes per minute. */
   tempo: number;
 }
 
 // Follows the ABRSM piano sight-reading parameters, 2025-2026 syllabus.
 // Experience and tempo are estimates, not from ABRSM.
+// ABRSM keeps the hands apart until Grade 2. Grade 1 lets them meet, so that the next step is smaller.
 export const GRADES: Grade[] = [
   {
     name: 'Initial',
@@ -111,12 +114,13 @@ export const GRADES: Grade[] = [
     name: 'Grade 1',
     experience: 'about 1 year',
     tempo: 63,
-    summary: 'Hands take turns. Each hand stays in one five-finger position, anywhere in the key.',
+    summary: 'Hands take turns, and sometimes one holds a note under or over the tune. Each hand stays in one '
+      + 'five-finger position, anywhere in the key.',
     newKeys: ['G', 'F', 'Am'],
     newMeters: ['3/4'],
     techniques: [],
     moves: 0, reach: 5, jump: 3, roots: [0, 3, 4],
-    twoChordBars: 0, seventh: 0, chromatic: 0, chords: 0,
+    twoChordBars: 0, seventh: 0, chromatic: 0, chords: 0, joins: 0.4,
   },
   {
     name: 'Grade 2',
@@ -134,63 +138,63 @@ export const GRADES: Grade[] = [
   {
     name: 'Grade 3',
     experience: 'about 3 years',
-    tempo: 72,
-    summary: 'Each hand moves to a new position every four bars. Two-note chords and simple sixteenth notes.',
+    tempo: 69,
+    summary: 'The hands move a little every four bars, one at a time. Two-note chords and simple sixteenth notes.',
     newKeys: ['A', 'Bb', 'Eb', 'Bm'],
     newMeters: ['3/8'],
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'pairs', 'held', 'two', 'dyad',
     ],
-    moves: 4, reach: 5, jump: 3, roots: [0, 1, 2, 3, 4, 5],
-    twoChordBars: 0.15, seventh: 0.4, chromatic: 0, chords: 0.15,
+    moves: 4, reach: 5, jump: 2, roots: [0, 1, 2, 3, 4, 5],
+    twoChordBars: 0.15, seventh: 0, chromatic: 0, chords: 0.15,
   },
   {
     name: 'Grade 4',
     experience: '3 to 4 years',
-    tempo: 80,
-    summary: 'Each hand moves every two bars. Notes from outside the key appear.',
+    tempo: 72,
+    summary: 'The hands move every four bars, one at a time. Notes from outside the key appear.',
     newKeys: [],
     newMeters: ['6/8'],
     techniques: [
-      'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'pairs', 'two', 'dyad', 'oompah',
+      'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'pairs', 'dyad', 'oompah',
       'chromatic',
     ],
-    moves: 2, reach: 5, jump: 3, roots: [0, 1, 2, 3, 4, 5],
-    twoChordBars: 0.25, seventh: 0.5, chromatic: 0.2, chords: 0.2,
+    moves: 4, reach: 5, jump: 3, roots: [0, 1, 2, 3, 4, 5],
+    twoChordBars: 0.25, seventh: 0.2, chromatic: 0.2, chords: 0.2,
   },
   {
     name: 'Grade 5',
     experience: '4 to 5 years',
-    tempo: 88,
-    summary: 'Each hand covers six keys, with syncopation and two-note chords.',
+    tempo: 76,
+    summary: 'Each hand covers six keys and moves every two bars. Syncopation and two-note chords.',
     newKeys: ['E', 'Ab', 'F#m', 'Cm'],
     newMeters: [],
     techniques: [
-      'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'pairs', 'dyad', 'oompah',
-      'alberti', 'chromatic',
+      'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'pairs', 'two', 'dyad',
+      'oompah', 'alberti', 'chromatic',
     ],
     moves: 2, reach: 6, jump: 4, roots: [0, 1, 2, 3, 4, 5],
-    twoChordBars: 0.35, seventh: 0.6, chromatic: 0.25, chords: 0.3,
+    twoChordBars: 0.35, seventh: 0.4, chromatic: 0.25, chords: 0.3,
   },
   {
     name: 'Grade 6',
     experience: '5 to 7 years',
-    tempo: 96,
-    summary: 'The right hand moves almost every bar. Triplets and broken chords.',
+    tempo: 80,
+    summary: 'Each hand moves every two bars. Triplets and broken chords.',
     newKeys: ['C#m', 'Fm'],
     newMeters: ['9/8', '5/8', '5/4'],
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs',
-      'oompah', 'alberti', 'broken', 'chromatic',
+      'dyad', 'oompah', 'alberti', 'broken', 'chromatic',
     ],
-    moves: 1, reach: 6, jump: 4, roots: [0, 1, 2, 3, 4, 5],
-    twoChordBars: 0.4, seventh: 0.7, chromatic: 0.3, chords: 0.35,
+    moves: 2, reach: 6, jump: 4, roots: [0, 1, 2, 3, 4, 5],
+    twoChordBars: 0.4, seventh: 0.6, chromatic: 0.3, chords: 0.35,
   },
   {
     name: 'Grade 7',
     experience: '7 to 8 years',
-    tempo: 104,
-    summary: 'Each hand covers an octave, with larger jumps.',
+    tempo: 84,
+    summary: 'Each hand covers an octave and moves almost every bar.',
     newKeys: [],
     newMeters: ['7/8', '7/4'],
     techniques: [
@@ -198,12 +202,12 @@ export const GRADES: Grade[] = [
       'alberti', 'broken', 'octaves', 'chromatic',
     ],
     moves: 1, reach: 8, jump: 5, roots: [0, 1, 2, 3, 4, 5],
-    twoChordBars: 0.5, seventh: 0.8, chromatic: 0.35, chords: 0.4,
+    twoChordBars: 0.5, seventh: 0.7, chromatic: 0.35, chords: 0.4,
   },
   {
     name: 'Grade 8',
     experience: '8 years or more',
-    tempo: 112,
+    tempo: 88,
     summary: 'Three-note chords in either hand, busy rhythms and wide jumps.',
     newKeys: ['B', 'Db'],
     newMeters: ['12/8'],
@@ -212,7 +216,7 @@ export const GRADES: Grade[] = [
       'threes', 'broken', 'octaves', 'triads', 'chromatic',
     ],
     moves: 1, reach: 8, jump: 7, roots: [0, 1, 2, 3, 4, 5],
-    twoChordBars: 0.6, seventh: 0.9, chromatic: 0.4, chords: 0.5,
+    twoChordBars: 0.6, seventh: 0.8, chromatic: 0.4, chords: 0.5,
   },
 ];
 

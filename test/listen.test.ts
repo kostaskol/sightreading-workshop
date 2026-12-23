@@ -173,7 +173,7 @@ test('listening: notes that start together are one step, and tied notes start no
 });
 
 test('listening: piano pitches are the written ones and guitar pitches sound an octave lower', () => {
-  const settings = {key: 'C', meter: '4/4', bars: 8, grade: 0, seed: 3};
+  const settings = {key: 'C', meter: '4/4', bars: 8, grade: 2, seed: 3};
   const written = (instrument: 'piano' | 'guitar') => {
     const piece = generate({...settings, instrument});
     const first = piece.bars.flatMap(b => b.right).find(e => e.notes.length)!.notes[0];
