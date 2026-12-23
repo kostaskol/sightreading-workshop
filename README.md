@@ -15,10 +15,6 @@ docker compose up --build -d
 
 Open http://localhost:8080.
 
-The microphone works only on `localhost` or `https`. To use it on a tablet, open the published site:
-https://kostaskol.github.io/sightreading-workshop/. Each push to `main` publishes it. This needs one setting in the
-repository, once: Settings, Pages, Source: "GitHub Actions".
-
 ## Develop
 
 ```bash
