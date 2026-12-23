@@ -120,7 +120,7 @@ function writeNote(note: Note, key: Key, accidentals: Map<number, number>): stri
 }
 
 /** Below this scale the staff is too small to read from the keyboard. */
-const READABLE = 0.8;
+export const READABLE = 0.8;
 const LARGEST = 2;
 const LINE_HEIGHT = {piano: 175, guitar: 120};
 
@@ -143,19 +143,4 @@ export function fitSheet(piece: Piece, width: number, height: number): {barsPerL
   if (largest.scale >= READABLE) return largest;
   const {barsPerLine, acrossScale} = options.find(o => o.acrossScale >= READABLE) ?? options.at(-1)!;
   return {barsPerLine, scale: Math.min(acrossScale, 1)};
-}
-
-/** Groups lines of music into pages. Each page takes as many lines as fit in the room. */
-export function fillPages(heights: number[], room: number): number[][] {
-  const pages: number[][] = [];
-  let used = Infinity;
-  heights.forEach((height, i) => {
-    if (used + height > room) {
-      pages.push([]);
-      used = 0;
-    }
-    pages.at(-1)!.push(i);
-    used += height;
-  });
-  return pages;
 }

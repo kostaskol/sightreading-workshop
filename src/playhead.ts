@@ -86,15 +86,20 @@ export class Playhead {
   }
 }
 
-/** A small triangle above a note that points the way it was off the beat: left when early, right when late */
-export function timingMark(shapes: Element[], isEarly: boolean): SVGPathElement | null {
+/** A small sign above a note: a triangle that points left when early and right when late, or a cross when missed */
+export function signAbove(shapes: Element[], kind: 'early' | 'late' | 'missed'): SVGPathElement | null {
   const box = boxOf(shapes);
   if (!box) return null;
   const x = (box.left + box.right) / 2;
-  const y = box.top - 7;
+  // Never over the top edge, where the drawing is cut off.
+  const y = Math.max(box.top - 7, box.svg.viewBox.baseVal.y + 5);
   const path = document.createElementNS(SVG, 'path');
-  path.setAttribute('d', isEarly ? `M${x - 4} ${y}l6 -3.5v7z` : `M${x + 4} ${y}l-6 -3.5v7z`);
-  path.classList.add('timing-mark', isEarly ? 'early' : 'late');
+  path.setAttribute('d', {
+    early: `M${x - 4} ${y}l6 -3.5v7z`,
+    late: `M${x + 4} ${y}l-6 -3.5v7z`,
+    missed: `M${x - 3.5} ${y - 3.5}l7 7m0 -7l-7 7`,
+  }[kind]);
+  path.classList.add('sign', kind);
   path.ariaHidden = 'true';
   box.svg.append(path);
   return path;

@@ -3,7 +3,7 @@ import {audioContext, heardAt, knownDelay} from './audio.ts';
 import {Ear, type Pluck} from './ear.ts';
 import {Follower, keyOf, type Verdict} from './follow.ts';
 import {explainFailure, listInputs, openMic, type Mic} from './mic.ts';
-import {Playhead, timingMark} from './playhead.ts';
+import {Playhead, signAbove} from './playhead.ts';
 import {QUARTER} from './theory.ts';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -34,7 +34,8 @@ const PATIENCE = 6;
 const FAINT = 0.0015;
 /** Seconds that a result stays before the next piece in endless practice. Its longest text takes about 3.5 to read */
 const REST = 4;
-
+/** Seconds to look at a new piece in endless practice before the count-in */
+const LOOK = 8;
 
 /** The music on the page, as the coach needs it. */
 export interface Sheet {
@@ -49,7 +50,7 @@ export interface Sheet {
   /** Seconds around its time within which a note is on time, when playing along */
   leeway: number;
   useFlats: boolean;
-  /** Brings a mark into view. */
+  /** Brings a mark into view, with the music that comes after it. */
   reveal(mark: Element): void;
 }
 
@@ -98,13 +99,13 @@ let checking: {clicks: number[]; heard: number[]} | null = null;
 /** Counts runs, so that a count-in that ends late cannot start one that was stopped */
 let runs = 0;
 let loop = 0;
-/** Asks for the next piece in endless practice */
+/** Counts down to the next piece, or to its start, in endless practice */
 let nextTimer = 0;
 /** The next new piece comes from endless practice, so it starts without a press */
 let isChained = false;
 let lastPluck = 0;
-/** Triangles that show which way a note was off the beat */
-let pointers: Element[] = [];
+/** Signs above notes that were missed or off the beat */
+let signs: Element[] = [];
 let mic: Mic | null = null;
 let keys: MIDIAccess | null = null;
 /** Sound time of the latest samples, so that a new attempt ignores notes that still ring. */
@@ -151,24 +152,30 @@ function showResult(...parts: [text: string, grade: Grade][]) {
   }));
   resultText.replaceChildren(title, ...spans);
   result.hidden = false;
+  result.scrollIntoView({block: 'nearest'});
 }
 
 /** In endless practice, counts down beside the result, then asks for a new piece */
 function scheduleNext() {
   cancelNext();
   if (!endless.checked) return;
-  let left = REST;
-  const showLeft = () => (nextText.textContent = `${find('#next').textContent} in ${left} s`);
-  showLeft();
   nextText.hidden = false;
+  countDown(REST, left => (nextText.textContent = `${find('#next').textContent} in ${left} s`), () => {
+    isChained = true;
+    askForPiece();
+  });
+}
+
+function countDown(seconds: number, showLeft: (left: number) => void, onEnd: () => void) {
+  let left = seconds;
+  showLeft(left);
   nextTimer = setInterval(() => {
     if (--left > 0) {
-      showLeft();
+      showLeft(left);
       return;
     }
     cancelNext();
-    isChained = true;
-    askForPiece();
+    onEnd();
   }, 1000);
 }
 
@@ -182,8 +189,8 @@ function paint() {
   const isShown = isOn();
   const along = run?.along;
   const judge = along?.follower ?? follower;
-  for (const pointer of pointers) pointer.remove();
-  pointers = [];
+  for (const sign of signs) sign.remove();
+  signs = [];
   sheet.marks.forEach((elements, i) => {
     const isDone = i < judge.at;
     const isMissed = judge.missed.has(i);
@@ -195,8 +202,9 @@ function paint() {
       classList.toggle('off-time', isShown && isDone && isOff);
       classList.toggle('missed', isShown && isDone && isMissed);
     }
-    const pointer = isShown && isOff && timingMark(elements, timing === 'early');
-    if (pointer) pointers.push(pointer);
+    const kind = isMissed ? 'missed' : timing;
+    const sign = isShown && isDone && kind && kind !== 'on-time' && signAbove(elements, kind);
+    if (sign) signs.push(sign);
   });
 }
 
@@ -286,7 +294,7 @@ function follow(time: number, pluck: Pluck | null) {
 }
 
 /**
- * Puts the line where the clock is, and brings the next step into view a little early
+ * Puts the line where the clock is, and keeps its step in view
  * @param shown the step last brought into view
  * @returns the step now in view
  */
@@ -294,10 +302,9 @@ function moveLine(time: number, due: number[], beat: number, shown: number, isGu
   const at = due.findLastIndex(t => t <= time);
   const step = Math.max(0, at);
   const share = at < 0 ? 0 : at + 1 < due.length ? (time - due[at]) / (due[at + 1] - due[at]) : (time - due[at]) / beat;
-  const ahead = share > 0.6 && at + 1 < due.length ? step + 1 : step;
-  if (ahead !== shown) sheet.reveal(sheet.marks[ahead][0]);
+  if (step !== shown) sheet.reveal(sheet.marks[step][0]);
   playhead.show(step, share, isGuide);
-  return ahead;
+  return step;
 }
 
 /** The player's own metronome: when its first beat after the count-in sounds, and how long a tick lasts, in seconds */
@@ -437,7 +444,9 @@ export function showSheet(next: Sheet) {
     const isNext = isChained;
     isChained = false;
     restart();
-    if (isNext && isOn() && mode === 'along') void startRun();
+    if (isNext && isOn() && mode === 'along') {
+      countDown(LOOK, left => (again.textContent = `Start (${left} s)`), () => void startRun());
+    }
     return;
   }
   paint();
@@ -649,32 +658,11 @@ async function startKeys(mine: number, isSwitch: boolean) {
   await fillInputs(MIDI, mine);
 }
 
-let wakeLock: WakeLockSentinel | null = null;
-
-/** Keeps the screen on while the coach listens, since the player does not touch it */
-async function keepAwake() {
-  if (!isOn()) {
-    void wakeLock?.release();
-    wakeLock = null;
-    return;
-  }
-  if (document.hidden || (wakeLock && !wakeLock.released)) return;
-  try {
-    const lock = await navigator.wakeLock.request('screen');
-    // Listening can stop, or another request can win, while this one waits.
-    if (!isOn() || (wakeLock && !wakeLock.released)) void lock.release();
-    else wakeLock = lock;
-  } catch {
-    // Old browsers and low battery refuse. The screen then sleeps as usual.
-  }
-}
-
 function setOn(isListening: boolean) {
   strip.hidden = !isListening;
   button.ariaPressed = `${isListening}`;
   if (isListening) void start();
   else closeMic();
-  void keepAwake();
   paint();
 }
 
@@ -719,12 +707,15 @@ export function initCoach(onResize: () => void, clicks: Band, newPiece: () => vo
     try {
       localStorage.setItem(ENDLESS, endless.checked ? 'on' : 'off');
     } catch {}
+    cancelNext();
+    showButtons();
     if (!result.hidden) scheduleNext();
   });
   checkDelay.addEventListener('click', () => void startCheck());
   sound.addEventListener('click', () => {
     // A new piece must not start behind the dialog.
     cancelNext();
+    showButtons();
     setup.showModal();
   });
   find('#sound-close').addEventListener('click', () => setup.close());
@@ -751,8 +742,6 @@ export function initCoach(onResize: () => void, clicks: Band, newPiece: () => vo
     result.hidden = true;
   });
   button.addEventListener('click', () => setOn(!isOn()));
-  // The browser drops the lock when the page is hidden.
-  document.addEventListener('visibilitychange', () => void keepAwake());
   // Messages can wrap onto a second line, which leaves less room for the music.
   let height = 0;
   new ResizeObserver(() => {

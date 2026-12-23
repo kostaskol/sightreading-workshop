@@ -77,6 +77,8 @@ export interface Grade extends Omit<Focus, 'texture'> {
   summary: string;
   /** Keys this level adds. */
   newKeys: string[];
+  /** Time signatures this level adds. Guitar and piano add the same ones. */
+  newMeters: string[];
   /** Furthest move of the right hand, in staff steps. */
   jump: number;
   /** Chord roots in use, as scale degrees from 0. */
@@ -100,6 +102,7 @@ export const GRADES: Grade[] = [
     tempo: 60,
     summary: 'Hands take turns. Each hand stays on the first five notes of the key.',
     newKeys: ['C', 'Dm'],
+    newMeters: ['4/4', '2/4'],
     techniques: [],
     moves: 0, reach: 5, jump: 3, roots: [0, 3, 4],
     twoChordBars: 0, seventh: 0, chromatic: 0, chords: 0,
@@ -110,6 +113,7 @@ export const GRADES: Grade[] = [
     tempo: 63,
     summary: 'Hands take turns. Each hand stays in one five-finger position, anywhere in the key.',
     newKeys: ['G', 'F', 'Am'],
+    newMeters: ['3/4'],
     techniques: [],
     moves: 0, reach: 5, jump: 3, roots: [0, 3, 4],
     twoChordBars: 0, seventh: 0, chromatic: 0, chords: 0,
@@ -120,6 +124,7 @@ export const GRADES: Grade[] = [
     tempo: 66,
     summary: 'Hands play together. Each hand stays in one five-finger position. Dotted rhythms and ties.',
     newKeys: ['D', 'Em', 'Gm'],
+    newMeters: [],
     techniques: [
       'dottedQuarters', 'ties', 'held', 'two',
     ],
@@ -132,6 +137,7 @@ export const GRADES: Grade[] = [
     tempo: 72,
     summary: 'Each hand moves to a new position every four bars. Two-note chords and simple sixteenth notes.',
     newKeys: ['A', 'Bb', 'Eb', 'Bm'],
+    newMeters: ['3/8'],
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'pairs', 'held', 'two', 'dyad',
     ],
@@ -144,6 +150,7 @@ export const GRADES: Grade[] = [
     tempo: 80,
     summary: 'Each hand moves every two bars. Notes from outside the key appear.',
     newKeys: [],
+    newMeters: ['6/8'],
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'pairs', 'two', 'dyad', 'oompah',
       'chromatic',
@@ -157,6 +164,7 @@ export const GRADES: Grade[] = [
     tempo: 88,
     summary: 'Each hand covers six keys, with syncopation and two-note chords.',
     newKeys: ['E', 'Ab', 'F#m', 'Cm'],
+    newMeters: [],
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'pairs', 'dyad', 'oompah',
       'alberti', 'chromatic',
@@ -170,6 +178,7 @@ export const GRADES: Grade[] = [
     tempo: 96,
     summary: 'The right hand moves almost every bar. Triplets and broken chords.',
     newKeys: ['C#m', 'Fm'],
+    newMeters: ['9/8', '5/8', '5/4'],
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs',
       'oompah', 'alberti', 'broken', 'chromatic',
@@ -183,6 +192,7 @@ export const GRADES: Grade[] = [
     tempo: 104,
     summary: 'Each hand covers an octave, with larger jumps.',
     newKeys: [],
+    newMeters: ['7/8', '7/4'],
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs',
       'alberti', 'broken', 'octaves', 'chromatic',
@@ -196,6 +206,7 @@ export const GRADES: Grade[] = [
     tempo: 112,
     summary: 'Three-note chords in either hand, busy rhythms and wide jumps.',
     newKeys: ['B', 'Db'],
+    newMeters: ['12/8'],
     techniques: [
       'dottedQuarters', 'ties', 'rests', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'pairs',
       'threes', 'broken', 'octaves', 'triads', 'chromatic',
@@ -296,4 +307,10 @@ export function playable(techniques: Technique[], instrument: Instrument): Techn
 export function harderKeys(keys: string[], grade: number, instrument: Instrument): string[] {
   const known = LEVELS[instrument].slice(0, grade + 1).flatMap(g => g.newKeys);
   return keys.filter(k => !known.includes(k));
+}
+
+/** Time signatures that no level up to this one has added. */
+export function harderMeters(meters: string[], grade: number): string[] {
+  const known = GRADES.slice(0, grade + 1).flatMap(g => g.newMeters);
+  return meters.filter(m => !known.includes(m));
 }

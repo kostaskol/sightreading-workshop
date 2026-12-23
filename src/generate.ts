@@ -157,6 +157,10 @@ interface Onset {
   /** Steps the note may use when something is already decided. */
   only?: (step: number) => boolean;
   favourTonic: boolean;
+  /** Holds the note before it over the bar line. */
+  isTied?: boolean;
+  /** Has no other notes under it, so that a tie can join it. */
+  isSingle?: boolean;
   /** A bass note that opens the piece or leads into its last chord. */
   needsRoot?: boolean;
   /** A note that echoes the other hand. */
@@ -188,6 +192,8 @@ type Style = Accompaniment | 'line' | 'block';
 const PLAIN: Style[] = ['held', 'two', 'line'];
 
 const ATTEMPTS = 40;
+/** Tries that make room for each technique. They come last, so a seed that never needed them keeps its piece. */
+const INSISTENT = 20;
 
 /** Keeps the first piece that uses every chosen technique, or else the one that uses the most. */
 export function generate(settings: Settings): Piece {
@@ -207,8 +213,8 @@ export function generate(settings: Settings): Piece {
   const impossible = misfits(techniques, settings.meter);
   const wanted = techniques.filter(t => !(t in ACCOMPANIMENTS) && !(t in THUMB) && !impossible.includes(t as Rhythm));
   let best: Composer | undefined;
-  for (let i = 0; i < ATTEMPTS; i++) {
-    const composer = new Composer(random, key, meter, settings.grade, grade, isGuitar);
+  for (let i = 0; i < ATTEMPTS + INSISTENT; i++) {
+    const composer = new Composer(random, key, meter, settings.grade, grade, isGuitar, i >= ATTEMPTS);
     composer.compose(settings.bars);
     if (!best || composer.used.size > best.used.size) best = composer;
     if (wanted.every(t => best!.used.has(t))) break;
@@ -251,14 +257,19 @@ class Composer {
   private readonly level: number;
   private readonly grade: Composition;
   private readonly isGuitar: boolean;
+  /** Puts in a chosen technique that is still missing wherever it fits. */
+  private readonly insists: boolean;
 
-  constructor(random: Random, key: Key, meter: Meter, level: number, grade: Composition, isGuitar: boolean) {
+  constructor(
+    random: Random, key: Key, meter: Meter, level: number, grade: Composition, isGuitar: boolean, insists: boolean,
+  ) {
     this.random = random;
     this.key = key;
     this.meter = meter;
     this.level = level;
     this.grade = grade;
     this.isGuitar = isGuitar;
+    this.insists = insists;
     this.starts = beatStarts(meter);
     // In 6/8 and its relatives, the beat itself is a dotted quarter.
     if (meter.beats.includes(18)) this.used.add('dottedQuarters');
@@ -394,6 +405,8 @@ class Composer {
     const onsets: Onset[] = [];
     const isLine = this.grade.texture === 'line';
     const leftHomes: Position[] = [];
+    /** The bar that starts with a tied note */
+    const tied = this.insists && this.has('ties') ? this.random.pick(steps([copied + 1, PHRASE - 1])) : -1;
     for (let i = copied; i < PHRASE; i++) {
       const bar = first + i;
       const isCadence = i === PHRASE - 1;
@@ -405,7 +418,7 @@ class Composer {
 
       const alternating = !this.isGuitar && !this.left.length;
       const hand = alternating && (i < 2) === (plan.leader === 'left') ? 'left' : 'right';
-      const position = hand === 'left' ? this.leftHome : this.rightPosition(bar, i);
+      const position = hand === 'left' ? this.leftHome : this.rightPosition(bar, i, i === tied);
       this.moveLeft(bar, i, chords[i][0]);
       const style = isEnd ? this.closing() : plan.style;
       leftHomes[i] = this.leftHome;
@@ -428,6 +441,8 @@ class Composer {
           beforeRest: rhythm[n + 1]?.rest ?? false,
           only: isFinalNote ? step => degreeOf(this.key, step) === 0 : undefined,
           favourTonic: isCadence && plan.closes,
+          isTied: i === tied && n === 0,
+          isSingle: (i === tied && n === 0) || (i === tied - 1 && n === rhythm.length - 1),
         });
       });
       this.bars[bar][hand] = rhythm.map(b => ({
@@ -568,7 +583,7 @@ class Composer {
       }
       // The second chord of a minor key is diminished, so nothing can act as its dominant.
       const canBorrow = index > 0 && next > 0 && next !== root && next !== 2 && !(key.minor && next === 1);
-      const borrows = canBorrow && this.has('chromatic') && random.chance(grade.chromatic || 0.5);
+      const borrows = canBorrow && this.has('chromatic') && random.chance(this.insists ? 0.7 : grade.chromatic || 0.5);
       if (borrows) return dominantOf(key, next, true);
       return triad(root);
     }));
@@ -593,7 +608,7 @@ class Composer {
     });
     const cell = this.random.pick(options, c => {
       const isNew = cells === CELLS && c.needs?.some(n => !this.used.has(n));
-      return c.weight * c.d.length ** (this.level / 6) * (isNew ? 3 : 1);
+      return c.weight * c.d.length ** (this.level / 6) * (isNew ? this.insists ? 12 : 3 : 1);
     });
     // A technique counts as practiced only in the melody.
     if (cells === CELLS) cell.needs?.forEach(n => this.used.add(n));
@@ -622,11 +637,12 @@ class Composer {
     });
   }
 
-  private rightPosition(bar: number, inPhrase: number): Position {
+  private rightPosition(bar: number, inPhrase: number, isTied: boolean): Position {
     const {moves, reach, jump} = this.grade;
     if (!moves) return this.rightHome;
     const current = this.bars.findLast(b => b.right.length)?.right[0].position ?? this.rightHome;
-    if (bar === 0 || inPhrase % moves) return current;
+    const hasTonic = ([low, high]: Position) => steps([low, high]).some(s => degreeOf(this.key, s) === 0);
+    if (bar === 0 || inPhrase % moves || (isTied && hasTonic(current))) return current;
     if (this.isGuitar) {
       // A tie over the bar line needs a hand that stays.
       if (moves === 1 && this.has('ties') && this.random.chance(0.25)) return current;
@@ -636,8 +652,7 @@ class Composer {
     const reachesCadence = inPhrase + moves >= PHRASE;
     const options = steps([29, 32 + Math.max(this.level, 3)]).filter(base => {
       const distance = Math.abs(base - current[0]);
-      const hasTonic = steps([base, base + reach - 1]).some(s => degreeOf(this.key, s) === 0);
-      return distance > 0 && distance <= jump && (hasTonic || !reachesCadence);
+      return distance > 0 && distance <= jump && (!reachesCadence || hasTonic([base, base + reach - 1]));
     });
     const base = this.random.pick(options);
     return [base, base + reach - 1];
@@ -896,6 +911,7 @@ class Composer {
     const distance = Math.abs(b - a);
     const first = noteIn(key, from.chord, a);
     const second = noteIn(key, to.chord, b);
+    if (to.isTied) return semitone(key, first) === semitone(key, second) ? 1 : 1e-4;
     const isPassing = !isTone(key, from.chord, a) || !isTone(key, to.chord, b);
     if (isPassing && distance !== 1) return 1e-6;
 
@@ -957,10 +973,12 @@ class Composer {
     const {key, random} = this;
     const notes = [noteIn(key, onset.chord, top)];
     const isHeld = this.starts.includes(onset.t) && onset.dur >= 12;
-    if (onset.hand !== 'right' || !isHeld || !isTone(key, onset.chord, top)) return notes;
+    if (onset.hand !== 'right' || !isHeld || onset.isSingle || !isTone(key, onset.chord, top)) return notes;
     const [pairs, threes] = [this.has('pairs'), this.has('threes')];
-    if (!(pairs || threes) || !random.chance(this.grade.chords || 0.3)) return notes;
-    const extra = threes && (!pairs || random.chance(0.4)) ? 2 : 1;
+    const lacks = (technique: Technique) => this.insists && this.has(technique) && !this.used.has(technique);
+    if (!(pairs || threes)) return notes;
+    if (!random.chance(lacks('pairs') || lacks('threes') ? 0.9 : this.grade.chords || 0.3)) return notes;
+    const extra = threes && (!pairs || random.chance(lacks('threes') ? 0.8 : 0.4)) ? 2 : 1;
     const leading = onset.chord.dominant ? onset.chord.tones[1] : -1;
     const tones = steps([onset.position[0], top - 1])
       .filter(s => isTone(key, onset.chord, s) && degreeOf(key, s) !== leading && top - s > 1);

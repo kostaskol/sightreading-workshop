@@ -15,10 +15,6 @@ docker compose up --build -d
 
 Open http://localhost:8080.
 
-The microphone works only on `localhost` or `https`. To use it on a tablet, open the published site:
-https://kostaskol.github.io/sightreading-workshop/. Each push to `main` publishes it. This needs one setting in the
-repository, once: Settings, Pages, Source: "GitHub Actions".
-
 ## Develop
 
 ```bash
@@ -49,8 +45,12 @@ left-hand pattern, and set how often the hands move. A piece uses only the techn
 If you change what a level brings, the app calls it your mix. A new level keeps your mix, and each instrument has its
 own. "Reset" goes back to the standard level.
 
-A piece that is too long for the screen is split into pages. Tap the music to turn the page, or tap its left side to go
-back. The arrow keys, Page Up and Page Down also work, so most page-turn pedals do too. On a phone the music scrolls.
+A piece that is too long for the screen scrolls. It has no pages. While you play, the music moves up by itself and
+always shows the next line. The left and right arrow keys, Page Up and Page Down also scroll it by whole lines, so most
+page-turn pedals do too.
+
+The tempo counts the beat that clicks: a dotted quarter note in 6/8, 9/8 and 12/8, and an eighth note in 3/8. In every
+other time signature, it counts quarter notes. If a new piece has another time signature, the notes keep their speed.
 
 ### Piano
 
@@ -81,7 +81,7 @@ Press the microphone button above the music, then Start, and play with the line.
 
 To go at your own pace, choose "At my pace" in the strip above the music. The app waits for the blue notes and
 goes on when you play them. Notes turn green if you get them right the first time, and red if you play another note
-first. Pages turn by themselves. Start over shows after your first note.
+first. The music scrolls by itself. Start over shows after your first note.
 
 The button at the end of the strip names the input, such as "Microphone". Press it to choose another input, such as
 a MIDI keyboard. Problems with the input, such as a blocked microphone, show under the strip and turn it red.
@@ -106,13 +106,14 @@ a MIDI keyboard. Problems with the input, such as a blocked microphone, show und
   support MIDI. Safari does not.
 - The sound stays in the browser. It is not recorded or sent.
 
-The screen stays on while the app listens, if the browser allows it.
+The screen stays on while the music shows, if the browser allows it. Browsers allow it only on `localhost` or `https`.
 
 #### Endless practice
 
 To keep playing without touching the app, turn on "Endless" in the strip above the music. A new piece or scale
-appears 4 seconds after the result of the last one shows, which leaves time to read it. With "In time", it starts with
-its own count-in. Close the result to stay on the music. Turn "Endless" off to stop.
+appears 4 seconds after the result of the last one shows, which leaves time to read it. With "In time", you then have
+8 seconds to look at the new music before the count-in. Press Start to begin sooner. Close the result to stay on the
+music. Turn "Endless" off to stop.
 
 #### Play along
 
@@ -120,8 +121,8 @@ Play along is "In time", the default in the strip above the music. Press Start. 
 a line moves through the music at the tempo of the metronome menu, and the music goes on whether you play or not.
 
 - Notes on time turn green. Notes that are early or late turn amber, with a small triangle above them that points
-  left for early and right for late. Wrong notes and notes left out turn red.
-- The note you just played shows beside the level meter, in the same colors. The score shows over the music at the
+  left for early and right for late. Wrong notes and notes left out turn red, with a small cross above them.
+- The note you just played shows beside the level meter, in the same colors. The score shows under the music at the
   end.
 - A note counts for the step whose time is nearest. On time means within 120 ms up to Grade 2, 90 ms up to Grade 5
   and 70 ms after that, and never more than about a third of the time to the next or the last note.
@@ -143,8 +144,8 @@ music, and `src/along.ts` adds when they were played. `src/playhead.ts` draws th
 
 #### Techniques
 
-With many techniques selected, a short piece may not have room for all of them. The info icon beside
-the title names the ones that are missing.
+With many techniques selected, a very short piece may not have room for all of them, for example 8 bars of 3/8. The
+info icon beside the title names the ones that are missing.
 The level still sets how busy the music is.
 
 Edit `src/grades.ts` to change what a level contains.
@@ -182,6 +183,7 @@ minor. The metronome and "Listen to me" work as they do for a piece.
 4. Each hand gets a position on the keyboard or the neck and moves as often as you choose.
 5. The right hand, or the guitar, gets a melody inside its position. Strong beats use chord notes. Other notes move by
    step.
-6. If a chosen technique is missing, the app writes the piece again, up to 40 times.
+6. If a chosen technique is missing, the app writes the piece again, up to 40 times. After that, it tries 20 more times
+   and puts the missing techniques in on purpose.
 
 The page address holds the settings and the seed, so a link always opens the same piece.
