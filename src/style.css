@@ -191,7 +191,7 @@ fieldset label:hover {
   background: var(--page);
 }
 
-#setup input {
+.setup input {
   flex: none;
   width: 18px;
   height: 18px;
@@ -199,18 +199,18 @@ fieldset label:hover {
   cursor: inherit;
 }
 
-#setup .switch input {
+.setup .switch input {
   width: 40px;
   height: 24px;
 }
 
-#setup {
+.setup {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
 }
 
-#setup main {
+.setup main {
   flex: 1;
   width: 100%;
   max-width: 1160px;
@@ -235,7 +235,7 @@ fieldset label:hover {
   outline: 0;
 }
 
-#setup .card {
+.setup .card {
   padding-block: 4px;
 }
 
@@ -301,6 +301,13 @@ small {
   border-color: var(--blue);
 }
 
+.chips label:has(:disabled) {
+  color: var(--quiet);
+  background: var(--page);
+  border-color: var(--line);
+  cursor: default;
+}
+
 #keys .chips {
   grid-template-columns: repeat(12, 1fr);
 }
@@ -346,8 +353,73 @@ fieldset small {
   grid-template-columns: repeat(3, 1fr);
 }
 
-#instruments {
+#instruments,
+#scale-instruments {
   grid-template-columns: 1fr 1fr;
+}
+
+#hands {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+#scales {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+#shapes {
+  grid-template-columns: repeat(5, 1fr);
+  align-items: start;
+}
+
+#tonics {
+  grid-template-columns: repeat(6, 1fr);
+}
+
+#home {
+  max-width: 860px;
+  padding-top: 12vh;
+}
+
+#home h1 {
+  margin-bottom: 20px;
+}
+
+#modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+#modes button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  height: auto;
+  padding: 28px 24px;
+  text-align: left;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+
+#modes button:hover {
+  background: #eff6ff;
+  border-color: var(--blue);
+}
+
+#modes svg {
+  margin-bottom: 18px;
+  color: var(--blue);
+}
+
+#modes strong {
+  margin-bottom: 6px;
+  font-size: 22px;
+  font-weight: 650;
+}
+
+#modes span {
+  color: var(--quiet);
 }
 
 #textures label {
@@ -418,7 +490,9 @@ fieldset p {
 }
 
 [data-instrument='guitar'] .piano-only,
-[data-instrument='piano'] .guitar-only {
+[data-instrument='piano'] .guitar-only,
+[data-mode='scales'] .reading-only,
+[data-mode='reading'] .scales-only {
   display: none;
 }
 
@@ -441,7 +515,7 @@ fieldset p {
   width: 200px;
 }
 
-#previous {
+.back {
   margin-right: auto;
 }
 
@@ -773,6 +847,10 @@ dialog .line {
   scale: 0 1;
 }
 
+h1:focus {
+  outline: 0;
+}
+
 h1 {
   grid-column: 1;
   margin: 0;
@@ -782,7 +860,7 @@ h1 {
   letter-spacing: -0.015em;
 }
 
-#cancel {
+.cancel {
   grid-column: 4;
 }
 
@@ -1090,7 +1168,7 @@ h1 {
     padding: 20px 14px;
   }
 
-  #setup main {
+  .setup main {
     padding-bottom: 20px;
   }
 
@@ -1123,6 +1201,14 @@ h1 {
 }
 
 @media (max-width: 800px) {
+  #scales {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #tonics {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
   section {
     grid-template-columns: 1fr;
     padding: 16px 0;
@@ -1160,7 +1246,20 @@ h1 {
     gap: 6px;
   }
 
+  #shapes {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  #tonics label,
+  #shapes label {
+    gap: 6px;
+    padding: 0 8px;
+  }
+
   .wide,
+  #scales,
+  #hands,
+  #modes,
   #textures {
     grid-template-columns: 1fr;
   }

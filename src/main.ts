@@ -3,15 +3,19 @@ import {fillPages, fitSheet, toAbc} from './abc.ts';
 import {leewayOf} from './along.ts';
 import {isAtOwnPace, initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
 import {stepsOf, type Step} from './follow.ts';
+import {choice, find, pool, type Options} from './form.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
   ACCOMPANIMENTS, CHORDS, COMMON, GRADES, harderKeys, INSTRUMENTS, LEVELS, nameOf, NOTES, playable, RHYTHMS,
   TECHNIQUES, TEXTURES, THUMB, type Focus, type Grade, type Instrument, type Technique, type Texture,
 } from './grades.ts';
 import {clickGaps, Metronome, TEMPO, toTempo} from './metronome.ts';
+import {addressOfScales, initScales, readScales, type ScaleAddress} from './scale-setup.ts';
+import {drillsOf, keyOf, METER, titleOf, writeScale} from './scales.ts';
 import {KEYS, METERS, sum} from './theory.ts';
 
-const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const home = find('#home');
+const scaleSetup = find<HTMLFormElement>('#scale-setup');
 const practice = find('#practice');
 const toolbar = find<HTMLFormElement>('#settings');
 const setup = find<HTMLFormElement>('#setup');
@@ -30,6 +34,7 @@ const tempo = find<HTMLInputElement>('#tempo');
 const follow = find<HTMLInputElement>('#follow');
 const tickTempo = find('#tick-tempo');
 const openSetup = find('#open-setup');
+const next = find('#next');
 const count = find('#count');
 
 type SelectName = 'grade' | 'bars' | 'moves' | 'reach' | 'neck';
@@ -41,39 +46,6 @@ fields.grade.append(...GRADES.map((g, i) => new Option(`${g.name} (${g.experienc
 fields.bars.append(...BAR_COUNTS.map(n => new Option(`${n} bars`, `${n}`)));
 
 Object.assign(tempo, TEMPO);
-
-type Options = [value: string, text: string][];
-
-function choice(type: 'checkbox' | 'radio', value: string, ...content: (string | Node)[]) {
-  const box = Object.assign(document.createElement('input'), {type, value});
-  const label = document.createElement('label');
-  label.append(box, ...content);
-  return {box, label};
-}
-
-/** Checkboxes. With a help line, the form asks for a choice there and cannot continue while none is checked. */
-function pool(list: HTMLElement, options: Options, help?: HTMLElement, message = '') {
-  const hint = help?.textContent ?? '';
-  const boxes = options.map(([value, text]) => {
-    const {box, label} = choice('checkbox', value, text);
-    list.append(label);
-    return box;
-  });
-  const validate = () => {
-    if (!help) return;
-    const isEmpty = !boxes.some(b => b.checked);
-    boxes[0].setCustomValidity(isEmpty ? message : '');
-    help.textContent = isEmpty ? message : hint;
-  };
-  list.addEventListener('change', validate);
-  return {
-    get: () => boxes.filter(b => b.checked).map(b => b.value),
-    set(values: string[]) {
-      for (const box of boxes) box.checked = values.includes(box.value);
-      validate();
-    },
-  };
-}
 
 const keyOptions: Options = Object.entries(KEYS).map(([id, k]) => [id, k.name]);
 const meterOptions: Options = Object.keys(METERS).map(m => [m, m]);
@@ -183,9 +155,13 @@ const isInstrument = (name: string | null): name is Instrument => Object.hasOwn(
 
 // Some browsers block storage. The app then starts from its defaults.
 function remember(hash: string) {
+  store('last-piece', hash);
+  store(`last-piece-${getInstrument()}`, hash);
+}
+
+function store(name: string, hash: string) {
   try {
-    localStorage.setItem('last-piece', hash);
-    localStorage.setItem(`last-piece-${getInstrument()}`, hash);
+    localStorage.setItem(name, hash);
   } catch {}
 }
 
@@ -200,24 +176,36 @@ function recall(name = 'last-piece'): string {
 const steps = [...document.querySelectorAll<HTMLElement>('.step')];
 const stepButtons = [...document.querySelectorAll<HTMLElement>('#steps button')];
 
+const HOME = 'home';
+
+type Mode = 'reading' | 'scales';
+
+/** Old links have no mode, and open sight-reading */
+const getMode = (): Mode => {
+  return new URLSearchParams(location.hash.slice(1)).get('mode') === 'scales' ? 'scales' : 'reading';
+};
+
+const isHome = () => !location.hash || new URLSearchParams(location.hash.slice(1)).get('setup') === HOME;
+
 /** The open setup step, from 1. 0 means the music is showing. */
 function openStep(): number {
   if (!location.hash) return 1;
   const value = new URLSearchParams(location.hash.slice(1)).get('setup');
   if (value === null) return 0;
-  return steps[Number(value) - 1] ? Number(value) : 1;
+  return getMode() === 'reading' && steps[Number(value) - 1] ? Number(value) : 1;
 }
 
 /** The address without the setup step. Empty before the first piece. */
 function pieceAddress(): string {
   const params = new URLSearchParams(location.hash.slice(1));
   params.delete('setup');
-  return `${params}`;
+  return params.size === 1 && params.has('mode') ? '' : `${params}`;
 }
 
 /** Counts the setup steps in the browser history, so Cancel can go back past all of them. */
-function goToStep(step: number) {
-  const params = new URLSearchParams(pieceAddress());
+function goToStep(step: number | typeof HOME, mode = getMode()) {
+  const params = new URLSearchParams(mode === getMode() ? pieceAddress() : '');
+  if (mode === 'scales') params.set('mode', mode);
   params.set('setup', `${step}`);
   const depth = openStep() ? history.state?.depth && history.state.depth + 1 : 1;
   history.pushState({depth}, '', `#${params}`);
@@ -387,7 +375,6 @@ function showStep(step: number) {
   steps.forEach((s, i) => (s.hidden = i !== step - 1));
   stepButtons.forEach((b, i) => (b.ariaCurrent = i === step - 1 ? 'step' : null));
   cancel.hidden = !pieceAddress();
-  find('#previous').hidden = step === 1;
   find('#start-now').hidden = isLast;
   find('#forward').textContent = isLast ? 'Start' : 'Next';
   scrollTo(0, 0);
@@ -398,24 +385,50 @@ function showStep(step: number) {
 function show() {
   const step = openStep();
   const isSettingUp = step > 0;
-  const changesScreen = isSettingUp === setup.hidden;
-  setup.hidden = !isSettingUp;
-  practice.hidden = isSettingUp;
+  const mode = getMode();
+  const screen = isHome() ? home : !isSettingUp ? practice : mode === 'scales' ? scaleSetup : setup;
+  const changesScreen = screen.hidden;
+  for (const other of [home, setup, scaleSetup, practice]) other.hidden = other !== screen;
   if (isSettingUp) {
     stopCoach();
     setTicking(false);
+    if (screen === home) {
+      scrollTo(0, 0);
+      find('#home h1').focus();
+      return;
+    }
+    if (screen === scaleSetup) {
+      if (changesScreen) fillScales(readScaleAddress());
+      find('#cancel-scales').hidden = !pieceAddress();
+      scrollTo(0, 0);
+      find('#scale-setup h1').focus();
+      return;
+    }
     // The address has the last piece, so a refill here would undo the choices from other steps.
     if (changesScreen) fillForms();
     if (step > 1 && !setup.checkValidity()) goToStep(1);
     else showStep(step);
     return;
   }
-  const settings = fillForms();
+  document.body.dataset.mode = mode;
+  next.textContent = mode === 'scales' ? 'Next scale' : 'New piece';
+  const music = mode === 'scales' ? showScale() : showPiece();
   if (changesScreen) {
     scrollTo(0, 0);
     find(asksForPiece ? '#next' : '#open-setup').focus();
   }
   asksForPiece = false;
+  draw(music);
+  if (isTicking && music.seed !== tickedSeed && !isPlayingAlong()) void startTicking();
+}
+
+/** What the music screen needs to know, in both modes */
+interface Music extends Pick<Address, 'key' | 'meter' | 'fingers' | 'grade' | 'seed'> {
+  piece: Piece;
+}
+
+function showPiece(): Music {
+  const settings = fillForms();
   remember(location.hash);
   title.textContent = `${KEYS[settings.key].name}, ${settings.meter}`;
   const unused = misfits(settings.techniques, settings.meter).map(t => TECHNIQUES[t].toLowerCase());
@@ -424,22 +437,59 @@ function show() {
   const piece = generate(settings);
   const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
   if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
-  draw(piece, settings);
-  if (isTicking && settings.seed !== tickedSeed && !isPlayingAlong()) void startTicking();
+  return {...settings, piece};
+}
+
+const LAST_SCALE = 'last-scale';
+const readScaleAddress = () => readScales(pieceAddress() || recall(LAST_SCALE).slice(1));
+
+function scaleMusic(address: ScaleAddress): Music {
+  const {instrument, hands, fingers, at} = address;
+  const drill = drillsOf(address)[at];
+  const piece = writeScale(drill, instrument, hands);
+  return {piece, key: keyOf(drill), meter: METER, fingers, grade: 0, seed: at};
+}
+
+function showScale(): Music {
+  const address = readScaleAddress();
+  store(LAST_SCALE, location.hash);
+  document.body.dataset.instrument = address.instrument;
+  setTempo(address.tempo);
+  follow.checked = address.line;
+  const drills = drillsOf(address);
+  const name = titleOf(drills[address.at], address.instrument);
+  title.textContent = name;
+  openSetup.textContent = drills.length > 1 ? `${address.at + 1} of ${drills.length} scales` : name;
+  return scaleMusic(address);
+}
+
+function nextScale() {
+  const address = readScaleAddress();
+  const at = (address.at + 1) % drillsOf(address).length;
+  scrollTo(0, 0);
+  if (at !== address.at) {
+    asksForPiece = true;
+    location.hash = addressOfScales({...address, at});
+  } else if (find('#listen').ariaPressed === 'true') find('#again').click();
+  else if (isTicking) void startTicking();
 }
 
 let drawnAt = {width: 0, height: 0};
 
 let tune: TuneObject;
 
-function draw(piece: Piece, settings: Address) {
-  lay(piece, settings);
+let shown: Music;
+
+function draw(music: Music) {
+  shown = music;
+  const {piece, grade} = music;
+  lay(music);
   const steps = stepsOf(piece);
   showSheet({
     steps: steps.map(step => step.pitches),
     ticks: steps.map(step => step.t),
     ...playedNotes(tune, steps),
-    leeway: leewayOf(settings.grade),
+    leeway: leewayOf(grade),
     useFlats: piece.key.fifths < 0,
     reveal,
   });
@@ -478,19 +528,19 @@ function reveal(shape: Element) {
 }
 
 /** Draws the music at the size that fits the screen. */
-function lay(piece: Piece, settings: Address) {
+function lay({piece, key, meter, fingers}: Music) {
   drawnAt = {width: innerWidth, height: innerHeight};
   const below = parseFloat(getComputedStyle(card).paddingBottom)
     + parseFloat(getComputedStyle(card.parentElement!).paddingBottom);
   const getRoom = () => innerHeight - (sheet.getBoundingClientRect().top + scrollY) - below - foot.offsetHeight;
-  marks.hidden = piece.instrument !== 'guitar' || !settings.fingers;
+  marks.hidden = piece.instrument !== 'guitar' || !fingers;
   pager.hidden = true;
   pages = [];
   sheet.style.minHeight = '';
   const room = getRoom();
   const width = sheet.clientWidth;
   const {barsPerLine, scale} = fitSheet(piece, width, room);
-  const abc = toAbc(piece, settings.key, settings.meter, {barsPerLine, fingers: settings.fingers});
+  const abc = toAbc(piece, key, meter, {barsPerLine, fingers});
   const render = (size: number, oneSvgPerLine = false) => {
     const side = 4;
     const options = {
@@ -562,13 +612,13 @@ function redrawIfResized() {
 
 function redraw() {
   if (practice.hidden) return;
-  const settings = readAddress();
-  draw(generate(settings), settings);
+  draw(shown);
 }
 
 toolbar.addEventListener('submit', event => {
   event.preventDefault();
-  newPiece();
+  if (getMode() === 'scales') nextScale();
+  else newPiece();
 });
 setup.addEventListener('submit', event => {
   event.preventDefault();
@@ -578,7 +628,7 @@ setup.addEventListener('submit', event => {
 stepButtons.forEach((button, i) => button.addEventListener('click', () => {
   if (setup.reportValidity()) goToStep(i + 1);
 }));
-find('#previous').addEventListener('click', () => goToStep(openStep() - 1));
+find('#previous').addEventListener('click', () => goToStep(openStep() - 1 || HOME));
 find('#start-now').addEventListener('click', () => {
   if (setup.reportValidity()) newPiece();
 });
@@ -650,9 +700,19 @@ document.querySelectorAll<HTMLElement>('.info').forEach((info, i) => {
 });
 
 openSetup.addEventListener('click', () => goToStep(1));
-cancel.addEventListener('click', () => {
-  if (history.state?.depth) history.go(-history.state.depth);
-  else location.replace('#' + pieceAddress());
+for (const button of [cancel, find('#cancel-scales')]) {
+  button.addEventListener('click', () => {
+    if (history.state?.depth) history.go(-history.state.depth);
+    else location.replace('#' + pieceAddress());
+  });
+}
+
+find('#to-reading').addEventListener('click', () => goToStep(1, 'reading'));
+find('#to-scales').addEventListener('click', () => goToStep(1, 'scales'));
+find('#scales-back').addEventListener('click', () => goToStep(HOME));
+const fillScales = initScales(choices => {
+  asksForPiece = true;
+  location.hash = addressOfScales({...readScaleAddress(), ...choices, at: 0});
 });
 
 const metronome = new Metronome((beat, isCountIn) => (count.textContent = isCountIn ? `${beat + 1}` : ''));
@@ -664,12 +724,11 @@ let isTicking = false;
 let lineStart: number | null = null;
 
 function gaps() {
-  const {meter} = readAddress();
-  return clickGaps(METERS[meter], bpm);
+  return clickGaps(METERS[shown.meter], bpm);
 }
 
 async function startTicking() {
-  tickedSeed = readAddress().seed;
+  tickedSeed = shown.seed;
   const beats = gaps();
   const first = await metronome.start(beats);
   if (first === null) return;
@@ -694,21 +753,30 @@ function setTicking(isOn: boolean) {
 }
 
 tick.addEventListener('click', () => setTicking(!isTicking));
+
+/** Keeps the tempo and the moving line in the address */
+function saveSound() {
+  const isScales = getMode() === 'scales';
+  const hash = isScales ? addressOfScales({...readScaleAddress(), tempo: bpm, line: follow.checked})
+    : address(readAddress());
+  history.replaceState(history.state, '', hash);
+  if (isScales) store(LAST_SCALE, hash);
+  else remember(hash);
+}
+
 // Not through the hash, since a redraw would also reset the notes the coach has heard.
 tempo.addEventListener('change', () => {
   const value = toTempo(tempo.value) ?? bpm;
   const isSame = value === bpm;
   setTempo(value);
   if (isSame) return;
-  history.replaceState(history.state, '', address(readAddress()));
-  remember(location.hash);
+  saveSound();
   stopPlayAlong();
   // A new count-in, so that the line keeps time with the new tempo.
   if (isTicking) void startTicking();
 });
 follow.addEventListener('change', () => {
-  history.replaceState(history.state, '', address(readAddress()));
-  remember(location.hash);
+  saveSound();
   moveWithClicks(follow.checked ? lineStart : null);
 });
 find('#again').addEventListener('click', () => {
@@ -719,7 +787,7 @@ initCoach(redraw, {
   tempo: () => bpm,
   async countIn() {
     stopLine();
-    tickedSeed = readAddress().seed;
+    tickedSeed = shown.seed;
     const beats = gaps();
     const first = await metronome.start(beats, {isQuiet: !isTicking});
     return first === null ? null : first + sum(beats);

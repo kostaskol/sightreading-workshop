@@ -13,11 +13,99 @@
   </head>
   <body>
     <noscript>This page writes music in your browser. Turn on JavaScript to use it.</noscript>
-    <form id="setup" hidden>
+    <main id="home" hidden>
+      <h1 tabindex="-1">What do you want to practise?</h1>
+      <div id="modes">
+        <button type="button" id="to-reading">
+          <svg viewBox="4 0 48 32" width="72" height="48" fill="none" stroke="currentColor"
+            stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M24 7c-5-4-13-4-19-2v21c6-2 14-2 19 2 5-4 13-4 19-2V5c-6-2-14-2-19 2zM24 7v21" />
+              <ellipse cx="12" cy="20" rx="3" ry="2.3" fill="currentColor" stroke="none" />
+              <ellipse cx="32" cy="20" rx="3" ry="2.3" fill="currentColor" stroke="none" />
+              <path d="M14.6 20v-9M34.6 20v-9l4 2.5" />
+            </svg>
+          <strong>Sight-reading</strong><span>Read a new short piece each time, at your level.</span>
+        </button>
+        <button type="button" id="to-scales">
+          <svg viewBox="0 0 48 32" width="72" height="48" fill="none" stroke="currentColor"
+            stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 29h42" opacity=".35" />
+              <ellipse cx="7" cy="25" rx="3" ry="2.3" fill="currentColor" stroke="none" />
+              <ellipse cx="15.5" cy="20.5" rx="3" ry="2.3" fill="currentColor" stroke="none" />
+              <ellipse cx="24" cy="16" rx="3" ry="2.3" fill="currentColor" stroke="none" />
+              <ellipse cx="32.5" cy="11.5" rx="3" ry="2.3" fill="currentColor" stroke="none" />
+              <ellipse cx="41" cy="7" rx="3" ry="2.3" fill="currentColor" stroke="none" />
+              <path d="M3 23h42M3 17h42M3 11h42M3 5h42" opacity=".35" />
+            </svg>
+          <strong>Scales</strong><span>Learn scales up and down, with a finger for each note.</span>
+        </button>
+      </div>
+    </main>
+
+    <form id="scale-setup" class="setup" hidden>
+      <main>
+        <div class="heading">
+          <h1 tabindex="-1">Scales setup</h1>
+          <button type="button" class="plain cancel" id="cancel-scales">Cancel</button>
+        </div>
+        <div class="card">
+          <section role="radiogroup" aria-labelledby="scale-instruments-title">
+            <h2 id="scale-instruments-title">Instrument</h2>
+            <div class="chips" id="scale-instruments"></div>
+          </section>
+          <section role="group" aria-labelledby="scales-title" aria-describedby="scales-help">
+            <div>
+              <h2 id="scales-title">Scale</h2>
+              <p id="scales-help" aria-live="polite">Choose one or more.</p>
+            </div>
+            <div class="chips" id="scales"></div>
+          </section>
+          <section role="group" aria-labelledby="tonics-title" aria-describedby="tonics-help">
+            <div>
+              <div class="titled">
+                <h2 id="tonics-title">Start note</h2>
+                <div class="info">
+                  <button type="button" popovertarget="tonics-tip" aria-label="About start notes"></button>
+                  <p popover class="tip" id="tonics-tip">
+                    C♯ and D♭ sound the same, but their key signatures differ. A grey note has no key signature for the
+                    scales you chose.
+                  </p>
+                </div>
+              </div>
+              <p id="tonics-help" aria-live="polite">Choose one or more.</p>
+            </div>
+            <div class="chips" id="tonics"></div>
+          </section>
+          <section class="guitar-only" role="group" aria-labelledby="shapes-title" aria-describedby="shapes-help">
+            <div>
+              <h2 id="shapes-title">Shape</h2>
+              <p id="shapes-help" aria-live="polite">Choose one or more.</p>
+            </div>
+            <div class="chips" id="shapes"></div>
+          </section>
+          <section class="piano-only" role="radiogroup" aria-labelledby="hands-title">
+            <h2 id="hands-title">Hands</h2>
+            <div class="chips" id="hands"></div>
+          </section>
+          <section role="group" aria-labelledby="scale-fingers-title">
+            <h2 id="scale-fingers-title">Fingering</h2>
+            <label class="switch">
+              <input type="checkbox" role="switch" name="fingers" />
+              Finger for each note
+            </label>
+          </section>
+        </div>
+      </main>
+      <div class="start">
+        <button type="button" class="plain back" id="scales-back">Back</button>
+        <button type="submit">Start</button>
+      </div>
+    </form>
+    <form id="setup" class="setup" hidden>
       <main>
         <div class="heading">
           <h1>Practice setup</h1>
-          <button type="button" class="plain" id="cancel">Cancel</button>
+          <button type="button" class="plain cancel" id="cancel">Cancel</button>
         </div>
         <ol id="steps">
           <li><button type="button" class="plain">1. Basics</button></li>
@@ -169,7 +257,7 @@
         </div>
       </main>
       <div class="start">
-        <button type="button" class="plain" id="previous">Back</button>
+        <button type="button" class="plain back" id="previous">Back</button>
         <button type="button" class="plain" id="start-now">Start now</button>
         <button type="submit" id="forward"></button>
       </div>
@@ -180,7 +268,8 @@
           <strong class="name">
             <span class="piano-only">Piano</span>
             <span class="guitar-only">Guitar</span>
-            sight-reading
+            <span class="reading-only">sight-reading</span>
+            <span class="scales-only">scales</span>
           </strong>
           <button type="button" class="picker" id="open-setup" aria-describedby="setup-hint"></button>
           <span hidden id="setup-hint">Opens practice setup</span>
@@ -190,7 +279,7 @@
       <main>
         <div class="heading">
           <h1 id="title" aria-live="polite"></h1>
-          <div class="info" id="info">
+          <div class="info reading-only" id="info">
             <button type="button" popovertarget="about" aria-label="About this piece"></button>
             <p popover class="tip" id="about"></p>
           </div>

@@ -1,6 +1,10 @@
 # Sight-reading
 
 Makes short piano or guitar pieces for sight-reading practice. Each press of "New piece" writes a new one.
+A second mode teaches scales on both instruments.
+
+The first screen asks what you want to practise. To change the mode later, open the setup and press Back.
+A link to a piece or a scale goes straight to the music.
 
 ## Run
 
@@ -35,7 +39,7 @@ Guitar levels follow the table in the ABRSM Guitar syllabus from 2019. That tabl
 Initial level is our own.
 The years of experience are estimates. ABRSM does not publish them.
 
-The app opens on "Practice setup", which has three steps: instrument, key and time, then level, then techniques.
+Sight-reading opens on "Practice setup", which has three steps: instrument, key and time, then level, then techniques.
 Press Next to continue, or "Start now" to skip the rest. The next visit starts from your last choices.
 Above the music, one button shows your settings, such as "Grade 2, C major, 4/4, 8 bars". Press it to change them.
 
@@ -144,6 +148,31 @@ the title names the ones that are missing.
 The level still sets how busy the music is.
 
 Edit `src/grades.ts` to change what a level contains.
+
+## Scales
+
+Choose an instrument, one or more scales, and one or more start notes. The scales are major, natural, harmonic and
+melodic minor, major and minor pentatonic, and blues. "Next scale" goes through your choices in order.
+
+C♯ and D♭ are separate start notes, because their key signatures differ. So are the other notes with two names. A note
+turns grey when your scales have no key signature for it, such as G♯ major, which would need eight sharps.
+
+Each scale goes up and down in even eighth notes, with a finger for each note. Melodic minor comes down as natural
+minor. The metronome and "Listen to me" work as they do for a piece.
+
+- **Guitar:** choose from five shapes. Each shape covers five frets and all six strings, and starts on its lowest note.
+  Major scales use the shapes of their relative minor, so C major and A minor have the same five. Shapes use frets 1
+  to 16 and no open strings.
+- **Piano:** two octaves, for the right hand, the left hand or both. With both hands, the left hand plays an octave
+  lower. The other hand rests when you choose one.
+- Major and minor piano scales use the standard fingering. Pentatonic and blues scales have no single standard, so
+  that fingering is our own.
+- "Listen to me" checks the pitch, not the string or the fret. It cannot tell that you left the shape if the note is
+  right.
+- With both hands, a microphone cannot check the right hand on its own, because it plays an octave above the left. A
+  MIDI keyboard checks both.
+
+`src/scales.ts` holds the scales, the shapes and the fingerings.
 
 ## How a piece is made
 

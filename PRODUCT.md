@@ -19,9 +19,13 @@ piece on every press of one button, without end. A session is many quick pieces:
 Settings rarely change within a session. Success is that the player reads a piece with no friction and is on the next
 one at once.
 
+A second mode, Scales, teaches the notes and fingers of scales. It is kept apart from sight-reading, because learning a
+scale is a different task from reading new music.
+
 ## Positioning
 
-Every piece is planned from hand positions first and written to the published sight-reading limits of an ABRSM grade.
+Every sight-reading piece is planned from hand positions first and written to the published sight-reading limits of an
+ABRSM grade.
 
 ## Operating Context
 
@@ -34,8 +38,12 @@ Every piece is planned from hand positions first and written to the published si
 - Settings: instrument, level (Initial to Grade 8), one or more keys, one or more time signatures, 8 to 32 bars,
   finger numbers on or off. With several keys or times selected, each new piece picks one of each at random.
 - Each level shows an estimate of years of experience and a plain summary. The estimates are ours, not from ABRSM.
-- The app opens on a three-step setup that shows the last choices. One press on Start now skips it. It also keeps
-  the last choices for each instrument. Nothing else is stored.
+- The app opens on a screen that asks for the mode: Sight-reading or Scales. Back in each setup returns to it. A link
+  to a piece or a scale skips it.
+- Sight-reading has a three-step setup that shows the last choices. One press on Start now skips it. The app keeps the
+  last choices for each instrument, and for Scales.
+- Scales has one setup screen: instrument, scales, start notes, guitar shapes or piano hands, and fingering. Seven
+  scales, up and down. The music screen is the same as for sight-reading.
 - Long pieces are split into pages that one tap, the arrow keys or a pedal can turn. On a phone they scroll.
 - A changed level is the player's own mix. It survives a new level, and each instrument keeps its own.
 - The app can listen through a microphone, an audio interface or a MIDI keyboard, on piano and guitar. The main
