@@ -19,6 +19,8 @@ export interface Event {
   /** Lowest first. Empty for a rest. */
   notes: Note[];
   position: Position;
+  /** One for each note. Without them, the position decides */
+  fingers?: number[];
   triplet?: boolean;
   tie?: boolean;
 }

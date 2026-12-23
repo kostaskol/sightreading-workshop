@@ -30,14 +30,17 @@ export function toAbc({instrument, key, meter, bars}: Piece, name: string, meter
         tripletLeft = 2;
       }
       const isMoved = event.notes.length && !samePosition(shown[hand], event.position);
-      if (layout.fingers && isMoved && !(isGuitar && hand === 'left')) {
+      if (layout.fingers && (isMoved || event.fingers) && !(isGuitar && hand === 'left')) {
         shown[hand] = event.position;
         const fret = event.position[2];
         const bass = under.find(e => e.t <= event.t && event.t < e.t + e.dur)?.notes ?? [];
-        const pitches = [...bass, ...event.notes].map(n => semitone(key, n));
-        const fingers = fret ? fretFingers(place(pitches, fret)!, fret).slice(bass.length)
-          : fingering(event.notes.map(n => n.step), event.position, hand);
-        prefix += (fret ? `"^${ROMAN[fret]}"` : '') + fingers.map(f => `!${f}!`).join('');
+        const choose = () => {
+          if (!fret) return fingering(event.notes.map(n => n.step), event.position, hand);
+          const pitches = [...bass, ...event.notes].map(n => semitone(key, n));
+          return fretFingers(place(pitches, fret)!, fret).slice(bass.length);
+        };
+        const fingers = event.fingers ?? choose();
+        prefix += (isMoved && fret ? `"^${ROMAN[fret]}"` : '') + fingers.map(f => `!${f}!`).join('');
       }
       return prefix + writeEvent(event, key, meter, accidentals, rest);
     }).join('');
@@ -57,7 +60,7 @@ export function toAbc({instrument, key, meter, bars}: Piece, name: string, meter
   return lines.join('\n');
 }
 
-const ROMAN: Record<number, string> = {1: 'I', 2: 'II', 3: 'III', 5: 'V', 7: 'VII', 9: 'IX'};
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII'];
 
 const samePosition = (a: Position | null, b: Position) =>
   b[2] ? a?.[2] === b[2] : a?.[0] === b[0] && a[1] === b[1];

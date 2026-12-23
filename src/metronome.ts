@@ -1,8 +1,8 @@
 import {audioContext} from './audio.ts';
 import {QUARTER, type Meter} from './theory.ts';
 
-/** The range of a mechanical metronome, in quarter notes per minute. */
-export const TEMPO = {min: 40, max: 208};
+/** In quarter notes per minute. Starts below the 40 of a mechanical metronome, for beginners */
+export const TEMPO = {min: 20, max: 208};
 
 /** A whole tempo within the range, or null when the text is not a number */
 export function toTempo(text: string | null): number | null {

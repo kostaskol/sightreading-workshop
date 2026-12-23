@@ -43,7 +43,7 @@ export const THUMB = {
 
 /** What the left hand does through the whole piece. */
 export const TEXTURES = {
-  patterns: {name: 'Simple accompaniment', note: 'Patterns such as broken chords. Change them in step 3.'},
+  patterns: {name: 'Simple accompaniment', note: 'Patterns such as broken chords. Change them under Techniques.'},
   line: {name: 'Bach-style melody', note: 'A second tune that echoes the right hand.'},
   chords: {name: 'Full chords', note: 'Whole chords with rests between them.'},
 };
