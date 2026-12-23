@@ -17,15 +17,10 @@ async function open(hash: string) {
 
 beforeEach(() => open(PIECE));
 
-test('app: a new key in the top bar takes the place of the old one', async () => {
-  const {chosen} = await app.choose('#keys-menu', 'G');
-  assert.deepEqual(chosen, ['G']);
+test('app: a press in a top bar list changes only that choice', async () => {
+  assert.deepEqual((await app.choose('#keys-menu', 'G')).chosen.sort(), ['C', 'G']);
+  assert.deepEqual((await app.choose('#keys-menu', 'C')).chosen, ['G']);
   assert.equal(app.text('#title'), 'G major, 4/4');
-});
-
-test('app: more choices mix, and a mix does not lose its choices', async () => {
-  assert.deepEqual((await app.choose('#keys-menu', 'G', 'D')).chosen.sort(), ['D', 'G']);
-  assert.deepEqual((await app.choose('#keys-menu', 'Am')).chosen.sort(), ['Am', 'D', 'G']);
 });
 
 test('app: an empty list says what happens, also after a minor key, and keeps the last choice', async () => {
@@ -70,7 +65,7 @@ test('app: a change of scale counts in again', async () => {
   await app.wait(6);
   assert.equal(app.text('#count'), '');
   assert.ok(app.find('.playhead'));
-  await app.choose('#tonics-menu', 'G');
+  await app.choose('#tonics-menu', 'C', 'G');
   assert.equal(app.text('#title'), 'G major');
   await app.wait(0.5);
   assert.equal(app.text('#count'), '1');

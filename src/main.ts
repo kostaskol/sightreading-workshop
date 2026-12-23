@@ -320,31 +320,21 @@ const nameChoice = (ids: string[], name: (id: string) => string, many: string) =
   return ids.length === 1 ? name(ids[0]) : `${ids.length} ${many}`;
 };
 
-/**
- * A list in the top bar. It uses the choices once, when it closes.
- * A new choice takes the place of a single old one, since most players want another key and not one more
- */
+/** A list in the top bar. It uses the choices once, when it closes. */
 function menu(id: string, options: Options, read: () => string[], use: (values: string[]) => void) {
   const panel = find(`#${id}`);
   const button = find(`[popovertarget='${id}']`);
   const choices = pool(panel.querySelector('.chips')!, options, panel.querySelector('p')!,
     'Choose at least one. If you close the list now, your last choice stays.');
-  let isUntouched = true;
   button.style.setProperty('anchor-name', `--${id}`);
   panel.style.setProperty('position-anchor', `--${id}`);
   panel.addEventListener('beforetoggle', event => {
     if (event.newState === 'open') {
       choices.set(read());
-      isUntouched = true;
       return;
     }
     const values = choices.get();
     if (values.length && values.join() !== read().join()) use(values);
-  });
-  panel.addEventListener('change', event => {
-    const box = event.target as HTMLInputElement;
-    if (isUntouched && box.checked && read().length === 1) choices.set([box.value]);
-    isUntouched = false;
   });
   return {panel, button, choices};
 }

@@ -49,8 +49,6 @@ left-hand pattern, and set how often the hands move. A piece uses only the techn
 If you change what a level brings, the app calls it your mix. A new level keeps your mix, and each instrument has its
 own. "Reset" goes back to the standard level.
 
-In a list with one choice, your first choice replaces the old one. Choose more to mix them.
-
 A piece that is too long for the screen scrolls. It has no pages. While you play, the music moves up by itself and
 always shows the next line. The left and right arrow keys, Page Up and Page Down also scroll it by whole lines, so most
 page-turn pedals do too.
