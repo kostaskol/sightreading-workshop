@@ -1,7 +1,7 @@
 # Sight-reading
 
-Makes short piano or guitar pieces for sight-reading practice. Each press of "New piece" writes a new one.
-A second mode teaches scales on both instruments.
+Makes short pieces for sight-reading practice on piano or guitar, or with your voice. Each press of "New piece" writes a
+new one. A second mode teaches scales on piano and guitar.
 
 The app opens on the home page. Choose the instrument and the mode, check the settings, then press Start. The settings
 start from your last choices. The house button returns to the home page.
@@ -183,6 +183,37 @@ minor. The metronome and "Listen to me" work as they do for a piece.
   MIDI keyboard checks both.
 
 `src/scales.ts` holds the scales, the shapes and the fingerings.
+
+## Voice (solfège)
+
+Choose "Voice" on the home page to sing at sight. Voice has no Scales mode. Each piece is one tune in the
+treble clef, between C4 and F5. Sing it in the octave that suits your voice.
+
+Piano chords keep you in tune. The level sets how often you hear them. To change that, choose "Piano chords" in All
+settings. A new level keeps your choice.
+
+| Level | Widest jump | Chords |
+|---|---|---|
+| Initial | None, steps only | On every beat |
+| Grade 1 | A third | On every beat |
+| Grades 2 and 3 | A fourth | On every beat |
+| Grades 4 and 5 | A fifth | At the start of each bar, and when the chord changes |
+| Grades 6 to 8 | An octave | At the start of each bar, and when the chord changes |
+
+To hear the chords, press the metronome. The count-in plays the chords IV, V and I, which set the key, and then your
+first note alone. It takes two bars when a bar has fewer than four clicks. The metronome stops at the end of the piece.
+The levels are our own, not from an exam syllabus. The piano sound is made in the browser, without recordings.
+
+"Listen to me" works as it does for piano and guitar, with these differences:
+
+- It accepts a note in any octave, and shows the name of your note without the octave.
+- Repeat a note with a clear consonant, such as "do do". Without a break, two equal notes count as one.
+- Only "At my pace" is available. It plays the three chords and your first note, and then waits for you. "In time" is
+  off, because the app does not hear a voice well enough for it yet.
+- Use headphones. Without them, the browser tries to remove the chords from the microphone, but some can get through.
+- It needs a microphone. A MIDI keyboard is not in the list.
+
+`src/voice.ts` hears the voice, `src/backing.ts` chooses the chords, and `src/piano.ts` plays them.
 
 ## How a piece is made
 

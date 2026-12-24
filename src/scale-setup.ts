@@ -33,8 +33,9 @@ export function readScales(source: string): ScaleAddress {
     return Object.hasOwn(known, value) ? value as T : fallback;
   };
   const scales = readPool('scales', Object.keys(SCALES), 'major') as ScaleName[];
+  const instrument = readOne<Instrument>('instrument', INSTRUMENTS, 'piano');
   const choices: Choices = {
-    instrument: readOne<Instrument>('instrument', INSTRUMENTS, 'piano'),
+    instrument: instrument === 'voice' ? 'piano' : instrument,
     scales,
     tonics: readPool('tonics', tonicsFor(scales), 'C') as Tonic[],
     shapes: readPool('shapes', SHAPES.map(String), '1').map(Number),

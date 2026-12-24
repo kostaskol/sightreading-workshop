@@ -214,9 +214,10 @@ export function generate(settings: Settings): Piece {
   const key = KEYS[settings.key];
   const meter = METERS[settings.meter];
   const {instrument = 'piano'} = settings;
-  const isGuitar = instrument === 'guitar';
+  const isPiano = instrument === 'piano';
   const base = LEVELS[instrument][settings.grade];
-  const {moves = base.moves, neck = base.neck} = settings;
+  const {neck = base.neck} = settings;
+  const moves = instrument === 'voice' ? 0 : settings.moves ?? base.moves;
   const chosen = playable(settings.techniques ?? base.techniques, instrument);
   const impossible = misfits(chosen, settings.meter);
   const inMelody = (t: Technique) => !(t in ACCOMPANIMENTS) && !(t in THUMB) && !impossible.includes(t as Rhythm);
@@ -227,18 +228,19 @@ export function generate(settings: Settings): Piece {
     wanted.splice(wanted.indexOf(random.pick(wanted)), 1);
   }
   const techniques = chosen.filter(t => !inMelody(t) || wanted.includes(t));
-  const reach = isGuitar ? base.reach : settings.reach ?? base.reach;
-  const texture = isGuitar ? 'patterns' : settings.texture ?? 'patterns';
+  const reach = isPiano ? settings.reach ?? base.reach : base.reach;
+  const texture = isPiano ? settings.texture ?? 'patterns' : 'patterns';
   const twoChordBars = texture === 'chords' ? Math.max(base.twoChordBars + 0.2, 0.5) : base.twoChordBars;
   const quickBeats = isStandard ? Math.max(settings.grade - 2, 1) * (settings.bars / 8) : Infinity;
   const grade = {...base, techniques, moves, reach, neck, texture, twoChordBars, quickBeats};
 
   let best: Composer | undefined;
   for (let i = 0; i < ATTEMPTS + INSISTENT; i++) {
-    const composer = new Composer(random, key, meter, settings.grade, grade, isGuitar, i >= ATTEMPTS);
+    const composer = new Composer(random, key, meter, settings.grade, grade, instrument, i >= ATTEMPTS);
     composer.compose(settings.bars);
-    if (!best || composer.used.size > best.used.size) best = composer;
-    if (wanted.every(t => best!.used.has(t))) break;
+    const gain = best ? best.flaws() - composer.flaws() || composer.used.size - best.used.size : 1;
+    if (gain > 0) best = composer;
+    if (!best!.flaws() && wanted.every(t => best!.used.has(t))) break;
   }
   const {bars, used} = best!;
   const missing: Technique[] = wanted.filter(t => !used.has(t));
@@ -295,19 +297,22 @@ class Composer {
   private readonly meter: Meter;
   private readonly level: number;
   private readonly grade: Composition;
+  private readonly isPiano: boolean;
   private readonly isGuitar: boolean;
   /** Puts in a chosen technique that is still missing wherever it fits. */
   private readonly insists: boolean;
 
   constructor(
-    random: Random, key: Key, meter: Meter, level: number, grade: Composition, isGuitar: boolean, insists: boolean,
+    random: Random, key: Key, meter: Meter, level: number, grade: Composition, instrument: Instrument,
+    insists: boolean,
   ) {
     this.random = random;
     this.key = key;
     this.meter = meter;
     this.level = level;
     this.grade = grade;
-    this.isGuitar = isGuitar;
+    this.isPiano = instrument === 'piano';
+    this.isGuitar = instrument === 'guitar';
     this.insists = insists;
     this.starts = beatStarts(meter);
     // In 6/8 and its relatives, the beat itself is a dotted quarter.
@@ -321,7 +326,8 @@ class Composer {
     this.leftReach = needsOctave ? OCTAVE + 1 : grade.reach;
     this.leftRoams = grade.texture === 'patterns' && ticked.length > 0 && this.leftReach > 5 && grade.moves === 1;
     const lowest = grade.moves ? 29 : 28;
-    this.rightHome = isGuitar ? this.neckPosition(random.pick(this.neck()))
+    this.rightHome = this.isGuitar ? this.neckPosition(random.pick(this.neck()))
+      : instrument === 'voice' ? this.home(this.sungBases(), grade.reach)
       : this.home(this.has('threes') ? this.fullBases(lowest) : this.tonicBases(lowest), grade.reach);
     const startsOnTonic = this.isFull && grade.texture === 'patterns';
     const leftStart = startsOnTonic ? this.fullBases(22 - this.leftReach, [0]) : this.leftBases();
@@ -392,6 +398,12 @@ class Composer {
     return steps([lowest, lowest + 6]).filter(base => (this.key.letter - base + 70) % 7 < 5);
   }
 
+  /** Lowest notes of the ranges that hold the key note and that most voices reach, in one octave or another. */
+  private sungBases(): number[] {
+    const {key, grade: {reach}} = this;
+    return steps([28, 39 - reach]).filter(low => steps([low, low + reach - 1]).some(s => degreeOf(key, s) === 0));
+  }
+
   /** Positions with a main chord root under the lowest finger, so whole chords fit under the hand. */
   private fullBases(lowest: number, roots = this.grade.moves ? [0, 3, 4] : [0]): number[] {
     return this.tonicBases(lowest).filter(b => roots.includes(degreeOf(this.key, b)));
@@ -439,7 +451,7 @@ class Composer {
     for (let bar = first; bar <= last; bar++) {
       const inPhrase = bar - first;
       const isEnd = isLast && bar === last;
-      const alternating = !this.isGuitar && !this.left.length;
+      const alternating = this.isPiano && !this.left.length;
       const hand = alternating ? this.turns[bar] : 'right';
       const position = hand === 'left' ? this.leftHome : this.rightPosition(bar, bar === tied);
       const answers = isLine && this.canAnswer(bar);
@@ -454,7 +466,7 @@ class Composer {
       this.moveLeft(bar, chords[inPhrase][0]);
       const pattern = isEnd ? this.closing() : style;
       leftHomes.push(this.leftHome);
-      const left = alternating || isLine || !pattern || this.isGuitar ? []
+      const left = alternating || isLine || !pattern || !this.isPiano ? []
         : pattern === 'block' ? this.block(chords[inPhrase], bar === 0, isEnd)
         : this.accompany(chords[inPhrase], pattern, bar === 0 || isEnd);
       this.bars.push({chords: chords[inPhrase], right: [], left});
@@ -986,6 +998,17 @@ class Composer {
     this.last[voice] = {step: choices.at(-1)![path.at(-1)!], onset: line.at(-1)!};
   }
 
+  /** Counts the jumps of a sung tune that are too wide, and the notes that come a fourth time in a row or more. */
+  flaws(): number {
+    const {leap} = this.grade;
+    if (!leap) return 0;
+    const heights = this.bars.flatMap(b => b.right).filter(e => e.notes.length)
+      .filter((_, i, all) => !all[i - 1]?.tie).map(e => e.notes[0].step);
+    return heights.filter((step, i) => {
+      return i > 0 && (Math.abs(step - heights[i - 1]) > leap || (i > 2 && [1, 2, 3].every(n => heights[i - n] === step)));
+    }).length;
+  }
+
   /** How well a note suits its moment, whatever comes before or after. */
   private fit(onset: Onset, step: number): number {
     const {key, starts} = this;
@@ -996,7 +1019,9 @@ class Composer {
     let weight = 1;
     if (!isChordTone) {
       const isHeldOffBeat = beat < 0 && onset.dur >= 12;
-      if (isStrong || isHeldOffBeat || onset.dur >= 18 || onset.beforeRest) return 0;
+      // A tune in steps would get stuck if every strong beat had to fit the chord.
+      const isFirm = this.grade.leap === 1 ? beat === 0 || onset.dur >= 24 : isStrong || onset.dur >= 18;
+      if (isFirm || isHeldOffBeat || onset.beforeRest) return 0;
       weight = beat >= 0 ? 0.25 : 0.7;
     }
     if (onset.favourTonic && degreeOf(key, step) === 0) weight *= 4;
@@ -1032,6 +1057,9 @@ class Composer {
     const distance = Math.abs(b - a);
     const first = noteIn(key, from.chord, a);
     const second = noteIn(key, to.chord, b);
+    const gap = Math.abs(semitone(key, second) - semitone(key, first));
+    const {leap} = this.grade;
+    if (leap && (distance > leap || gap > 12)) return 1e-9;
     if (to.isTied) return semitone(key, first) === semitone(key, second) ? 1 : 1e-4;
     const isPassing = !isTone(key, from.chord, a) || !isTone(key, to.chord, b);
     if (isPassing && distance !== 1) return 1e-6;
@@ -1045,7 +1073,6 @@ class Composer {
       weight *= Math.sign(b - a) === Math.sign(to.echo - from.echo) ? 1 : 0.02;
     }
 
-    const gap = Math.abs(semitone(key, second) - semitone(key, first));
     const isAwkward = (distance === 0 && gap > 0) || (distance === 1 && gap > 2) || (distance > 1 && gap === 6);
     if (isAwkward && !this.isMinorSixthRun(first, second, from, to)) weight *= 0.03;
 

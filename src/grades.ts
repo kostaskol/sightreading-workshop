@@ -1,6 +1,7 @@
 export const INSTRUMENTS = {
   piano: 'Piano',
   guitar: 'Guitar',
+  voice: 'Voice',
 };
 
 export type Instrument = keyof typeof INSTRUMENTS;
@@ -58,6 +59,15 @@ export type Rhythm = keyof typeof RHYTHMS;
 export type Technique = keyof typeof TECHNIQUES;
 export type Texture = keyof typeof TEXTURES;
 
+/** How often a piano chord helps a singer to stay in tune. */
+export const BACKINGS = {
+  beat: 'A piano chord sounds on every beat.',
+  bar: 'A piano chord sounds at the start of each bar, and when the chord changes.',
+  start: 'Three chords and your first note sound once, before you start.',
+};
+
+export type Backing = keyof typeof BACKINGS;
+
 /** What the player can change on top of a level. */
 export interface Focus {
   /** Without a left-hand pattern, the hands take turns. */
@@ -93,6 +103,10 @@ export interface Grade extends Omit<Focus, 'texture'> {
   joins?: number;
   /** Starting metronome speed, in quarter notes per minute. */
   tempo: number;
+  /** Only for voice. */
+  backing?: Backing;
+  /** Widest jump of a sung tune, in staff steps. A voice has no key or fret to find a far note. */
+  leap?: number;
 }
 
 // Follows the ABRSM piano sight-reading parameters, 2025-2026 syllabus.
@@ -294,9 +308,65 @@ const GUITAR_LEVELS: GuitarLevel[] = [
   },
 ];
 
+// These levels are our own. reach is the range of the tune in staff steps, between C4 and F5.
+const VOICE_LEVELS: (Pick<Grade, 'summary' | 'techniques' | 'reach'> & {backing: Backing; leap: number})[] = [
+  {
+    summary: 'Five notes, up from the key note. Steps only.',
+    techniques: [],
+    reach: 5, backing: 'beat', leap: 1,
+  },
+  {
+    summary: 'Five notes, with the key note anywhere among them. Jumps of a third.',
+    techniques: [],
+    reach: 5, backing: 'beat', leap: 2,
+  },
+  {
+    summary: 'Six notes. Dotted quarter notes. Jumps up to a fourth.',
+    techniques: ['dottedQuarters'],
+    reach: 6, backing: 'beat', leap: 3,
+  },
+  {
+    summary: 'An octave. Rests inside phrases and ties. Jumps up to a fourth.',
+    techniques: ['dottedQuarters', 'rests', 'ties'],
+    reach: 8, backing: 'beat', leap: 3,
+  },
+  {
+    summary: 'An octave. Simple sixteenth notes. Jumps up to a fifth.',
+    techniques: ['dottedQuarters', 'rests', 'ties', 'sixteenths'],
+    reach: 8, backing: 'bar', leap: 4,
+  },
+  {
+    summary: 'Nine notes. Syncopation, notes from outside the key, and jumps up to a fifth.',
+    techniques: ['dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'chromatic'],
+    reach: 9, backing: 'bar', leap: 4,
+  },
+  {
+    summary: 'Ten notes. Triplets, and jumps up to an octave.',
+    techniques: [
+      'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
+    ],
+    reach: 10, backing: 'bar', leap: 7,
+  },
+  {
+    summary: 'Eleven notes, with jumps up to an octave.',
+    techniques: [
+      'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
+    ],
+    reach: 11, backing: 'bar', leap: 7,
+  },
+  {
+    summary: 'Eleven notes, with busy rhythms and jumps up to an octave.',
+    techniques: [
+      'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
+    ],
+    reach: 11, backing: 'bar', leap: 7,
+  },
+];
+
 export const LEVELS: Record<Instrument, Grade[]> = {
   piano: GRADES,
   guitar: GRADES.map((grade, i) => ({...grade, ...GUITAR_LEVELS[i]})),
+  voice: GRADES.map((grade, i) => ({...grade, ...VOICE_LEVELS[i], moves: 0})),
 };
 
 export const nameOf = (technique: Technique, instrument: Instrument) =>
@@ -304,7 +374,8 @@ export const nameOf = (technique: Technique, instrument: Instrument) =>
 
 /** The techniques an instrument can play. */
 export function playable(techniques: Technique[], instrument: Instrument): Technique[] {
-  return techniques.filter(t => !(t in (instrument === 'guitar' ? ACCOMPANIMENTS : THUMB)));
+  const others = {piano: THUMB, guitar: ACCOMPANIMENTS, voice: {...ACCOMPANIMENTS, ...THUMB, ...CHORDS}}[instrument];
+  return techniques.filter(t => !(t in others));
 }
 
 /** Keys that no level up to this one has added. */

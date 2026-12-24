@@ -34,7 +34,8 @@ ABRSM grade.
 
 ## Capabilities and Constraints
 
-- Instruments: piano and guitar. Guitar has one staff, neck positions and fretting fingers, and no tablature.
+- Instruments: piano, guitar and voice. Guitar has one staff, neck positions and fretting fingers, and no tablature.
+  Voice (solfège) sings one tune over piano chords that keep the singer in tune. It has no Scales mode.
 - Settings: instrument, level (Initial to Grade 8), one or more keys, one or more time signatures, 8 to 32 bars,
   finger numbers on or off. With several keys or times selected, each new piece picks one of each at random.
 - Each level shows an estimate of years of experience and a plain summary. The estimates are ours, not from ABRSM.
@@ -49,7 +50,7 @@ ABRSM grade.
 - Long pieces are one continuous scroll, never pages. The music moves up by itself during play, so that the next line
   always shows. The arrow keys or a pedal scroll by whole lines.
 - A changed level is the player's own mix. It survives a new level, and each instrument keeps its own.
-- The app can listen through a microphone, an audio interface or a MIDI keyboard, on piano and guitar. The main
+- The app can listen through a microphone, an audio interface or a MIDI keyboard. Voice has only "At my pace". The main
   mode is Play along: after a count-in, a line moves at the tempo and the app marks each note right, early, late
   or missed. "At my pace" instead waits for the notes of each step and does not check rhythm. The sound never
   leaves the browser.
@@ -59,19 +60,20 @@ ABRSM grade.
 - The address holds the settings and the piece, so Back, reload and shared links work.
 - Client-side only, served as static files from Docker or GitHub Pages. The notation is drawn by abcjs.
 - A metronome clicks on each beat, louder on beat 1. Its first bar is a count-in, and each new piece or Start over
-  counts in again. Each level has a starting tempo, which is our estimate, not from ABRSM. The player can change it.
+  counts in again. Voice has two bars of count-in when a bar has fewer than four clicks. Each level has a starting
+  tempo, which is our estimate, not from ABRSM. The player can change it.
   A tempo slider, a number box with − and + buttons, and a Moving line switch are in a small menu beside the
   metronome, at the top.
   The line moves through the music with the clicks, in grey, so that blue keeps one meaning: a note to play. A tempo
   change counts in again, so the line keeps time. The count-in shows as a large number over the music.
-- The metronome is the only sound. No playback of the music, accounts or saved history.
+- The metronome and the piano chords for voice are the only sounds. No playback of the tune, accounts or saved history.
 - Not affiliated with ABRSM. Do not use its branding.
 
 ## Brand Commitments
 
-- One calm color for each instrument (pale blue for piano, pale green for guitar) behind the title and controls. The
-  music sits on a white sheet with round top corners. Main controls are round. The owner asked for fewer rectangles
-  and for ideas from Sight Reading Factory on 2026-12-23. Do not copy its logo, colors or icons.
+- One calm color for each instrument (pale blue for piano, pale green for guitar, pale violet for voice) behind the
+  title and controls. The music sits on a white sheet with round top corners. Main controls are round. The owner asked
+  for fewer rectangles and for ideas from Sight Reading Factory on 2026-12-23. Do not copy its logo, colors or icons.
 - Controls stay the familiar ones from good everyday web tools.
 - The names "Piano sight-reading" and "Guitar sight-reading" are plain descriptions.
 

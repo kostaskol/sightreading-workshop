@@ -9,15 +9,18 @@ export interface Mic {
   close(): void;
 }
 
-/** Opens a sound input. `onLost` runs when the input disappears, for example when its cable comes out. */
-export async function openMic(id: string | null, onLost: () => void): Promise<Mic> {
+/**
+ * Opens a sound input. `onLost` runs when the input disappears, for example when its cable comes out.
+ * For a voice, the browser takes out the piano chords that the page plays
+ */
+export async function openMic(id: string | null, isVoice: boolean, onLost: () => void): Promise<Mic> {
   // Made before the first wait, while the click still counts, so that Safari lets it start.
   const context = audioContext();
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: {
       ...(id && {deviceId: {ideal: id}}),
       // Made for speech. They would cut off notes that ring.
-      echoCancellation: false,
+      echoCancellation: isVoice,
       noiseSuppression: false,
       autoGainControl: false,
       // An audio interface puts each of its inputs on a channel. The analyser mixes both.

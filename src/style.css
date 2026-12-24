@@ -51,6 +51,15 @@ body[data-instrument='guitar'] {
   --tint: #eff5e6;
 }
 
+body[data-instrument='voice'] {
+  --cover: #e6dff2;
+  --well: #d0c5e4;
+  --accent: #4a3573;
+  --accent-dark: #382757;
+  --accent-darkest: #281b40;
+  --tint: #f4f0fa;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -549,6 +558,11 @@ fieldset small {
   border-radius: 28px;
 }
 
+/* Every scale comes with fingers, and a singer needs none. */
+[data-instrument='voice'] #to-scales {
+  display: none;
+}
+
 #modes button:hover {
   background: var(--tint);
 }
@@ -635,8 +649,10 @@ fieldset p {
   min-height: 52px;
 }
 
-[data-instrument='guitar'] .piano-only,
-[data-instrument='piano'] .guitar-only,
+[data-instrument]:not([data-instrument='piano']) .piano-only,
+[data-instrument]:not([data-instrument='guitar']) .guitar-only,
+[data-instrument]:not([data-instrument='voice']) .voice-only,
+[data-instrument='voice'] .hands-only,
 [data-mode='scales'] .reading-only,
 [data-mode='reading'] .scales-only {
   display: none;
@@ -1199,6 +1215,12 @@ h1 {
 .segmented label:has(:focus-visible) {
   outline: 3px solid var(--accent);
   outline-offset: -3px;
+}
+
+.segmented label:has(:disabled) {
+  color: var(--quiet);
+  background: var(--page);
+  cursor: not-allowed;
 }
 
 /* The label is the visible control. The radio stays for keyboards and screen readers. */
