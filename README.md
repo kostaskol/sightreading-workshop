@@ -187,16 +187,18 @@ minor. The metronome and "Listen to me" work as they do for a piece.
 ## Voice (solfège)
 
 Choose "Voice" on the home page to sing at sight. Voice has no Scales mode. Each piece is one tune in the
-treble clef, between C4 and F5. Sing it in the octave that suits your voice. A jump is never wider than a sixth, or an
-octave from Grade 6.
+treble clef, between C4 and F5. Sing it in the octave that suits your voice.
 
 Piano chords keep you in tune. The level sets how often you hear them. To change that, choose "Piano chords" in All
 settings. A new level keeps your choice.
 
-| Level | Chords |
-|---|---|
-| Initial to Grade 3 | On every beat |
-| Grades 4 to 8 | At the start of each bar, and when the chord changes |
+| Level | Widest jump | Chords |
+|---|---|---|
+| Initial | None, steps only | On every beat |
+| Grade 1 | A third | On every beat |
+| Grades 2 and 3 | A fourth | On every beat |
+| Grades 4 and 5 | A fifth | At the start of each bar, and when the chord changes |
+| Grades 6 to 8 | An octave | At the start of each bar, and when the chord changes |
 
 To hear the chords, press the metronome, or press "Listen to me" and then Start. The count-in gives you the key chord
 and then your first note alone. The metronome stops at the end of the piece, also after "Listen to me". The levels are

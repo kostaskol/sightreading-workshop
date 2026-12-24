@@ -105,6 +105,8 @@ export interface Grade extends Omit<Focus, 'texture'> {
   tempo: number;
   /** Only for voice. */
   backing?: Backing;
+  /** Widest jump of a sung tune, in staff steps. A voice has no key or fret to find a far note. */
+  leap?: number;
 }
 
 // Follows the ABRSM piano sight-reading parameters, 2025-2026 syllabus.
@@ -307,57 +309,57 @@ const GUITAR_LEVELS: GuitarLevel[] = [
 ];
 
 // These levels are our own. reach is the range of the tune in staff steps, between C4 and F5.
-const VOICE_LEVELS: (Pick<Grade, 'summary' | 'techniques' | 'reach'> & {backing: Backing})[] = [
+const VOICE_LEVELS: (Pick<Grade, 'summary' | 'techniques' | 'reach'> & {backing: Backing; leap: number})[] = [
   {
-    summary: 'Five notes, up from the key note.',
+    summary: 'Five notes, up from the key note. Steps only.',
     techniques: [],
-    reach: 5, backing: 'beat',
+    reach: 5, backing: 'beat', leap: 1,
   },
   {
-    summary: 'Five notes, with the key note anywhere among them.',
+    summary: 'Five notes, with the key note anywhere among them. Jumps of a third.',
     techniques: [],
-    reach: 5, backing: 'beat',
+    reach: 5, backing: 'beat', leap: 2,
   },
   {
-    summary: 'Six notes. Dotted quarter notes.',
+    summary: 'Six notes. Dotted quarter notes. Jumps up to a fourth.',
     techniques: ['dottedQuarters'],
-    reach: 6, backing: 'beat',
+    reach: 6, backing: 'beat', leap: 3,
   },
   {
-    summary: 'An octave. Rests inside phrases and ties.',
+    summary: 'An octave. Rests inside phrases and ties. Jumps up to a fourth.',
     techniques: ['dottedQuarters', 'rests', 'ties'],
-    reach: 8, backing: 'beat',
+    reach: 8, backing: 'beat', leap: 3,
   },
   {
-    summary: 'An octave. Simple sixteenth notes.',
+    summary: 'An octave. Simple sixteenth notes. Jumps up to a fifth.',
     techniques: ['dottedQuarters', 'rests', 'ties', 'sixteenths'],
-    reach: 8, backing: 'bar',
+    reach: 8, backing: 'bar', leap: 4,
   },
   {
-    summary: 'Nine notes. Syncopation, and notes from outside the key.',
+    summary: 'Nine notes. Syncopation, notes from outside the key, and jumps up to a fifth.',
     techniques: ['dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'chromatic'],
-    reach: 9, backing: 'bar',
+    reach: 9, backing: 'bar', leap: 4,
   },
   {
-    summary: 'Ten notes. Triplets.',
+    summary: 'Ten notes. Triplets, and jumps up to an octave.',
     techniques: [
       'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
     ],
-    reach: 10, backing: 'bar',
+    reach: 10, backing: 'bar', leap: 7,
   },
   {
-    summary: 'Eleven notes.',
+    summary: 'Eleven notes, with jumps up to an octave.',
     techniques: [
       'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
     ],
-    reach: 11, backing: 'bar',
+    reach: 11, backing: 'bar', leap: 7,
   },
   {
-    summary: 'Eleven notes, with busy rhythms and wide jumps.',
+    summary: 'Eleven notes, with busy rhythms and jumps up to an octave.',
     techniques: [
       'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
     ],
-    reach: 11, backing: 'bar',
+    reach: 11, backing: 'bar', leap: 7,
   },
 ];
 

@@ -238,8 +238,9 @@ export function generate(settings: Settings): Piece {
   for (let i = 0; i < ATTEMPTS + INSISTENT; i++) {
     const composer = new Composer(random, key, meter, settings.grade, grade, instrument, i >= ATTEMPTS);
     composer.compose(settings.bars);
-    if (!best || composer.used.size > best.used.size) best = composer;
-    if (wanted.every(t => best!.used.has(t))) break;
+    const gain = best ? best.flaws() - composer.flaws() || composer.used.size - best.used.size : 1;
+    if (gain > 0) best = composer;
+    if (!best!.flaws() && wanted.every(t => best!.used.has(t))) break;
   }
   const {bars, used} = best!;
   const missing: Technique[] = wanted.filter(t => !used.has(t));
@@ -298,8 +299,6 @@ class Composer {
   private readonly grade: Composition;
   private readonly isPiano: boolean;
   private readonly isGuitar: boolean;
-  /** Widest jump of the tune in semitones. A voice has no key or fret to find a far note. */
-  private readonly widest: number;
   /** Puts in a chosen technique that is still missing wherever it fits. */
   private readonly insists: boolean;
 
@@ -314,7 +313,6 @@ class Composer {
     this.grade = grade;
     this.isPiano = instrument === 'piano';
     this.isGuitar = instrument === 'guitar';
-    this.widest = instrument !== 'voice' ? Infinity : level < 6 ? 9 : 12;
     this.insists = insists;
     this.starts = beatStarts(meter);
     // In 6/8 and its relatives, the beat itself is a dotted quarter.
@@ -1000,6 +998,17 @@ class Composer {
     this.last[voice] = {step: choices.at(-1)![path.at(-1)!], onset: line.at(-1)!};
   }
 
+  /** Counts the jumps of a sung tune that are too wide, and the notes that come a fourth time in a row or more. */
+  flaws(): number {
+    const {leap} = this.grade;
+    if (!leap) return 0;
+    const heights = this.bars.flatMap(b => b.right).filter(e => e.notes.length)
+      .filter((_, i, all) => !all[i - 1]?.tie).map(e => e.notes[0].step);
+    return heights.filter((step, i) => {
+      return i > 0 && (Math.abs(step - heights[i - 1]) > leap || (i > 2 && [1, 2, 3].every(n => heights[i - n] === step)));
+    }).length;
+  }
+
   /** How well a note suits its moment, whatever comes before or after. */
   private fit(onset: Onset, step: number): number {
     const {key, starts} = this;
@@ -1010,7 +1019,9 @@ class Composer {
     let weight = 1;
     if (!isChordTone) {
       const isHeldOffBeat = beat < 0 && onset.dur >= 12;
-      if (isStrong || isHeldOffBeat || onset.dur >= 18 || onset.beforeRest) return 0;
+      // A tune in steps would get stuck if every strong beat had to fit the chord.
+      const isFirm = this.grade.leap === 1 ? beat === 0 || onset.dur >= 24 : isStrong || onset.dur >= 18;
+      if (isFirm || isHeldOffBeat || onset.beforeRest) return 0;
       weight = beat >= 0 ? 0.25 : 0.7;
     }
     if (onset.favourTonic && degreeOf(key, step) === 0) weight *= 4;
@@ -1047,7 +1058,8 @@ class Composer {
     const first = noteIn(key, from.chord, a);
     const second = noteIn(key, to.chord, b);
     const gap = Math.abs(semitone(key, second) - semitone(key, first));
-    if (gap > this.widest) return 1e-9;
+    const {leap} = this.grade;
+    if (leap && (distance > leap || gap > 12)) return 1e-9;
     if (to.isTied) return semitone(key, first) === semitone(key, second) ? 1 : 1e-4;
     const isPassing = !isTone(key, from.chord, a) || !isTone(key, to.chord, b);
     if (isPassing && distance !== 1) return 1e-6;

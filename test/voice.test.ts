@@ -33,11 +33,16 @@ test('voice: every tune is one line in a range that people can sing, and ends on
   }
 });
 
-test('voice: no jump is wider than a sixth, or an octave from Grade 6', () => {
+test('voice: jumps stay within the limit of the level, and no note comes four times in a row', () => {
+  const widest = [1, 2, 3, 3, 4, 4, 7, 7, 7];
   for (const {grade, piece, label} of pieces) {
-    const tune = stepsOf(piece).map(s => s.pitches[0]);
-    const jumps = tune.slice(1).map((pitch, i) => Math.abs(pitch - tune[i]));
-    assert.ok(Math.max(...jumps) <= (grade < 6 ? 9 : 12), label);
+    const events = piece.bars.flatMap(b => b.right).filter(e => e.notes.length);
+    const heights = events.filter((_, i) => !events[i - 1]?.tie).map(e => e.notes[0].step);
+    const jumps = heights.slice(1).map((step, i) => Math.abs(step - heights[i]));
+    assert.ok(Math.max(...jumps) <= widest[grade], label);
+    assert.doesNotMatch(jumps.join(''), /000/, label);
+    const pitches = stepsOf(piece).map(s => s.pitches[0]);
+    assert.ok(pitches.every((p, i) => !i || Math.abs(p - pitches[i - 1]) <= 12), label);
   }
 });
 
