@@ -2,7 +2,9 @@ import abcjs, {type AbsoluteElement, type TuneObject, type VoiceItemNote} from '
 import {fitSheet, READABLE, toAbc} from './abc.ts';
 import {leewayOf} from './along.ts';
 import {keepAwake} from './awake.ts';
-import {isAtOwnPace, initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
+import {
+  isAtOwnPace, initCoach, isLookingOver, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong,
+} from './coach.ts';
 import {stepsOf, type Step} from './follow.ts';
 import {choice, find, pool, type Options} from './form.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
@@ -336,7 +338,12 @@ function menu(id: string, options: Options, read: () => string[], use: (values: 
     const values = choices.get();
     if (values.length && values.join() !== read().join()) use(values);
   });
-  return {panel, button, choices};
+  /** Closes the list without its new choices */
+  const discard = () => {
+    choices.set(read());
+    panel.hidePopover();
+  };
+  return {panel, button, discard};
 }
 
 const keysMenu = menu('keys-menu', keyOptions, keys.get, values => {
@@ -454,6 +461,8 @@ function show() {
   setupHead.hidden = screen === practice;
   document.body.dataset.mode = mode;
   if (screen !== practice) {
+    // An open list would stay open unseen, and the next click anywhere would use its choices.
+    for (const list of [keysMenu, metersMenu, scalesMenu, tonicsMenu]) list.discard();
     stopCoach();
     setTicking(false);
     cancel.hidden = !pieceAddress() && !history.state?.isFromApp;
@@ -551,6 +560,7 @@ function draw(music: Music) {
   lay(music);
   const steps = stepsOf(piece);
   showSheet({
+    id: music.id,
     steps: steps.map(step => step.pitches),
     ticks: steps.map(step => step.t),
     ...playedNotes(tune, steps),
@@ -767,6 +777,10 @@ function gaps() {
 async function startTicking() {
   tickedId = shown.id;
   stopLine();
+  if (isLookingOver()) {
+    metronome.stop();
+    return;
+  }
   const beats = gaps();
   const first = await metronome.start(beats);
   if (first === null) return;

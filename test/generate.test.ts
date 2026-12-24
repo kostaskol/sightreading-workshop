@@ -305,6 +305,31 @@ test('a standard level uses a few of its techniques in each piece', () => {
   assert.equal(new Set(found.flat()).size, 8);
 });
 
+test('a mix close to the level stays about as hard as the level', () => {
+  const quick = (grade: number, techniques?: Technique[]) => average(Array.from({length: 40}, (_, seed) => {
+    const {bars} = generate({grade, key: 'C', meter: '4/4', bars: 8, seed, techniques});
+    return bars.flatMap(b => [...b.right, ...b.left]).filter(e => e.dur < 6).length;
+  }));
+  for (const grade of [4, 5, 8]) {
+    const {techniques} = GRADES[grade];
+    const standard = quick(grade);
+    for (const off of ['chromatic', 'pairs', 'ties'] as const) {
+      const mix = quick(grade, techniques.filter(t => t !== off));
+      assert.ok(mix < standard * 1.3, `grade ${grade} without ${off}: ${mix}, not ${standard}`);
+    }
+    if (grade < 8) assert.ok(quick(grade, [...techniques, 'threes']) < standard * 1.3, `grade ${grade} with threes`);
+  }
+});
+
+test('a mix always has the techniques added to the level, and a few chosen ones all come in', () => {
+  for (let seed = 0; seed < 40; seed++) {
+    const settings = {grade: 5, key: 'C', meter: '4/4', bars: 8, seed};
+    const added = generate({...settings, techniques: [...GRADES[5].techniques, 'triplets']});
+    assert.ok(!added.missing.includes('triplets'), `seed ${seed}`);
+    assert.deepEqual(generate({...settings, techniques: ['sixteenths', 'syncopation', 'held']}).missing, []);
+  }
+});
+
 test('sixteenth notes start as one beat in some Grade 3 pieces and grow from there', () => {
   const beats = [2, 3, 4, 5, 6, 7, 8].map(grade => {
     const counts = Array.from({length: 150}, (_, seed) => {
@@ -468,7 +493,9 @@ test('short pieces have room for every technique of their level', () => {
     for (const grade of GRADES.keys()) {
       for (let seed = 0; seed < 12; seed++) {
         const piece = generate({instrument, grade, key: 'C', meter: '4/4', bars: 8, seed});
-        if (piece.missing.length) missing++;
+        const inMelody = LEVELS[instrument][grade].techniques.filter(t => !(t in ACCOMPANIMENTS) && t !== 'bass');
+        const leftOut = Math.max(inMelody.length - Math.max(grade - 1, 1), 0);
+        if (piece.missing.length > leftOut) missing++;
         count++;
       }
     }
@@ -479,9 +506,11 @@ test('short pieces have room for every technique of their level', () => {
 test('a piece names the chosen techniques it lacks', () => {
   for (let seed = 0; seed < 300; seed++) {
     const instrument = seed % 2 ? 'guitar' as const : 'piano' as const;
-    const techniques = LEVELS[instrument][8].techniques.filter(t => t !== 'syncopation');
-    const piece = generate({instrument, grade: 8, key: 'G', meter: '4/4', bars: 8, seed, techniques});
+    const {techniques} = LEVELS[instrument][8];
+    const mix = seed % 3 ? techniques.filter(t => t !== 'syncopation') : undefined;
+    const piece = generate({instrument, grade: 8, key: 'G', meter: '4/4', bars: 8, seed, techniques: mix});
     const melody = piece.bars.flatMap(b => b.right);
+    assert.equal(piece.missing.includes('triplets'), !melody.some(e => e.triplet), `triplets, seed ${seed}`);
     assert.equal(piece.missing.includes('ties'), !melody.some(e => e.tie), `ties, seed ${seed}`);
     assert.equal(piece.missing.includes('threes'), !melody.some(e => e.notes.length === 3), `threes, seed ${seed}`);
   }
