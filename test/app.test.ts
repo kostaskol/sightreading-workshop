@@ -33,6 +33,19 @@ test('app: an empty list says what happens, also after a minor key, and keeps th
   }
 });
 
+test('app: a list left open when the player goes back changes nothing', async () => {
+  for (const [hash, menu, value] of [[PIECE, '#keys-menu', 'G'], [SCALES, '#tonics-menu', 'G']]) {
+    await open(hash);
+    app.find(menu).showPopover();
+    app.find(`${menu} input[value='${value}']`).click();
+    location.hash = '#home';
+    await app.wait(0);
+    app.find(menu).hidePopover();
+    await app.wait(0);
+    assert.equal(location.hash, '#home', menu);
+  }
+});
+
 test('app: the tempo names the note that clicks', async () => {
   const label = async (meter: string) => {
     await open(PIECE.replace('4/4', meter) + '&tempo=66');
@@ -104,6 +117,42 @@ test('coach: endless practice leaves time to look at a new piece before the coun
   assert.equal(app.clicks.length, before, 'no click yet');
   await app.wait(1.5);
   assert.ok(app.clicks.length > before, 'the count-in starts');
+  await app.press('#listen');
+});
+
+test('coach: the metronome is quiet while the player looks at a new piece', async () => {
+  const endless = app.find<HTMLInputElement>('#endless');
+  endless.checked = true;
+  await app.press('#tick');
+  await app.press('#listen');
+  await app.press('#again');
+  while (app.text('#again') !== 'Start (8 s)') await app.wait(0.25);
+  const before = app.clicks.length;
+  assert.equal(app.text('#count'), '');
+  await app.press('#faster');
+  await app.wait(6);
+  assert.equal(app.clicks.length, before, 'no click yet, also after a change of tempo');
+  await app.wait(2.5);
+  assert.equal(app.text('#count'), '1', 'the count-in starts');
+  while (app.text('#again') !== 'Start (8 s)') await app.wait(0.25);
+  const quiet = app.clicks.length;
+  endless.click();
+  await app.wait(1);
+  assert.ok(app.clicks.length > quiet, 'without a start on its way, the metronome goes on');
+  await app.press('#tick');
+  await app.press('#listen');
+});
+
+test('coach: endless practice goes on to a scale with the same notes', async () => {
+  await open(SCALES.replace('tonics=C', 'tonics=C%23,Db'));
+  app.find<HTMLInputElement>('#endless').checked = true;
+  await app.press('#listen');
+  await app.press('#again');
+  assert.equal(app.text('#title'), 'C♯ major');
+  while (app.text('#title') === 'C♯ major') await app.wait(0.5);
+  assert.equal(app.text('#title'), 'D♭ major');
+  assert.ok(app.find('#result').hidden, 'the old result is gone');
+  assert.match(app.text('#again'), /^Start \(\d s\)$/);
   await app.press('#listen');
 });
 

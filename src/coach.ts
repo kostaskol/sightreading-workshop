@@ -39,6 +39,8 @@ const LOOK = 8;
 
 /** The music on the page, as the coach needs it. */
 export interface Sheet {
+  /** Tells one piece or scale from the next, since C♯ and D♭ major have the same notes */
+  id: string;
   /** Sounding pitches of the notes that start together, in order */
   steps: number[][];
   /** Ticks from the start of the piece to each step */
@@ -68,7 +70,9 @@ export interface Band {
 
 let band: Band;
 let askForPiece = () => {};
-let sheet: Sheet = {steps: [], ticks: [], marks: [], rows: [], leeway: 0.1, useFlats: false, reveal: () => {}};
+let sheet: Sheet = {
+  id: '', steps: [], ticks: [], marks: [], rows: [], leeway: 0.1, useFlats: false, reveal: () => {},
+};
 let follower = new Follower([]);
 let playhead = new Playhead([], []);
 
@@ -103,6 +107,8 @@ let loop = 0;
 let nextTimer = 0;
 /** The next new piece comes from endless practice, so it starts without a press */
 let isChained = false;
+/** The player looks at a new piece before its count-in, so the clicks stay quiet */
+let isLooking = false;
 let lastPluck = 0;
 /** Signs above notes that were missed or off the beat */
 let signs: Element[] = [];
@@ -183,6 +189,9 @@ function cancelNext() {
   clearInterval(nextTimer);
   isChained = false;
   nextText.hidden = true;
+  if (!isLooking) return;
+  isLooking = false;
+  band.stop();
 }
 
 function paint() {
@@ -436,7 +445,8 @@ function revealNext() {
 
 /** Shows a new piece, or the same piece drawn again. */
 export function showSheet(next: Sheet) {
-  const isSame = JSON.stringify([next.steps, next.ticks]) === JSON.stringify([sheet.steps, sheet.ticks]);
+  const notesOf = ({id, steps, ticks}: Sheet) => JSON.stringify([id, steps, ticks]);
+  const isSame = notesOf(next) === notesOf(sheet);
   sheet = next;
   playhead.hide();
   playhead = new Playhead(next.marks, next.rows);
@@ -445,6 +455,8 @@ export function showSheet(next: Sheet) {
     isChained = false;
     restart();
     if (isNext && isOn() && mode === 'along') {
+      isLooking = true;
+      band.stop();
       countDown(LOOK, left => (again.textContent = `Start (${left} s)`), () => void startRun());
     }
     return;
@@ -676,6 +688,9 @@ export const isAtOwnPace = () => mode === 'wait';
 
 /** Whether the coach keeps time with a line, so the clicks belong to it */
 export const isPlayingAlong = () => mode === 'along' && !!run && !run.isOver;
+
+/** Whether a new piece waits for its count-in, so the clicks stay quiet */
+export const isLookingOver = () => isLooking;
 
 /** Stops the line, for example when the tempo changes, so that the next start uses the new tempo */
 export function stopPlayAlong() {

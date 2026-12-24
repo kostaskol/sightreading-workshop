@@ -117,8 +117,8 @@ The screen stays on while the music shows, if the browser allows it. Browsers al
 
 To keep playing without touching the app, turn on "Endless" in the strip above the music. A new piece or scale
 appears 4 seconds after the result of the last one shows, which leaves time to read it. With "In time", you then have
-8 seconds to look at the new music before the count-in. Press Start to begin sooner. Close the result to stay on the
-music. Turn "Endless" off to stop.
+8 seconds to look at the new music before the count-in. The metronome is quiet during this time. Press Start to begin
+sooner. Close the result to stay on the music. Turn "Endless" off to stop.
 
 #### Play along
 
@@ -149,8 +149,8 @@ music, and `src/along.ts` adds when they were played. `src/playhead.ts` draws th
 
 #### Techniques
 
-With many techniques selected, a very short piece may not have room for all of them, for example 8 bars of 3/8. The
-info icon beside the title names the ones that are missing.
+A level uses only some of its techniques in each piece. A very short piece may also not have room for all of them, for
+example 8 bars of 3/8. The info icon beside the title names the ones that are missing.
 The level still sets how busy the music is.
 
 Edit `src/grades.ts` to change what a level contains.
@@ -187,8 +187,9 @@ minor. The metronome and "Listen to me" work as they do for a piece.
    Phrases also start with different rhythms. If a long piece runs out of rhythms, the notes take a new
    shape.
 3. A standard level uses only a few of its techniques in one piece: one at Grade 2, seven at Grade 8. It also limits
-   beats with fast notes: about one in 8 bars at Grade 3, six at Grade 8. Your own mix uses all its techniques and has
-   no such limit.
+   beats with fast notes: about one in 8 bars at Grade 3, six at Grade 8. A mix that is close to the level has the same
+   limits, and always uses the techniques that you add. If you add a rhythm with fast notes, or keep only a few
+   techniques, the piece has no limit on fast notes.
 4. Each phrase gets chords that lead to its ending. The last phrase ends on the key note.
 5. The left hand plays the chords in one of the chosen patterns, plays full chords, or gets its own melody.
 6. Each hand gets a position on the keyboard or the neck and moves as often as you choose.
@@ -196,7 +197,7 @@ minor. The metronome and "Listen to me" work as they do for a piece.
 7. The right hand, or the guitar, gets a melody inside its position. Each phrase has a high or a low point. Strong beats
    use chord notes. Other notes move by step. The two hands avoid seconds, sevenths and ninths with each other.
    From Grade 3, repeated notes slowly disappear.
-8. If a chosen technique is missing, the app writes the piece again, up to 40 times. After that, it tries 20 more times
-   and puts the missing techniques in on purpose.
+8. If a technique picked for the piece is missing, the app writes the piece again, up to 40 times. After that, it
+   tries 20 more times and puts the missing techniques in on purpose.
 
 The page address holds the settings and the seed, so a link always opens the same piece.

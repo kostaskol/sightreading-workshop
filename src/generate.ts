@@ -33,7 +33,7 @@ export interface Bar {
 }
 
 export interface Piece {
-  /** Chosen techniques that this piece had no room for. */
+  /** Chosen techniques that are not in this piece. */
   missing: Technique[];
   instrument: Instrument;
   key: Key;
@@ -183,6 +183,8 @@ const subsets = (items: number[], size: number): number[][] => {
   return items.flatMap((item, i) => subsets(items.slice(i + 1), size - 1).map(rest => [item, ...rest]));
 };
 const isQuick = ({d}: Cell) => d.some(ticks => Math.abs(ticks) < 6);
+/** Rhythms with notes shorter than an eighth */
+const QUICK = new Set<Technique>(['sixteenths', 'dottedEighths', 'triplets']);
 const inCell = ({d, triplet, needs}: Cell): Duration[] => d.map(ticks => ({d: ticks, triplet, needs}));
 const beatStarts = (m: Meter) => m.beats.map((_, i) => sum(m.beats.slice(0, i)));
 const inTurn = (beats: Beat[]) => beats.map(b => `${b.dur}${b.rest ? 'r' : ''}`).join();
@@ -220,17 +222,20 @@ export function generate(settings: Settings): Piece {
   const chosen = playable(settings.techniques ?? base.techniques, instrument);
   const impossible = misfits(chosen, settings.meter);
   const inMelody = (t: Technique) => !(t in ACCOMPANIMENTS) && !(t in THUMB) && !impossible.includes(t as Rhythm);
-  const isStandard = chosen.length === base.techniques.length && chosen.every(t => base.techniques.includes(t));
-  const wanted = chosen.filter(inMelody);
-  // All of a level's techniques at once make a piece much harder than the level. A player's own mix keeps them all.
-  while (isStandard && wanted.length > Math.max(settings.grade - 1, 1)) {
-    wanted.splice(wanted.indexOf(random.pick(wanted)), 1);
-  }
+  const added = chosen.filter(t => inMelody(t) && !base.techniques.includes(t));
+  const ofLevel = chosen.filter(t => inMelody(t) && base.techniques.includes(t));
+  // All of a level's techniques at once make a piece much harder than the level.
+  const most = Math.max(settings.grade - 1, 1);
+  const isNearLevel = ofLevel.length > most;
+  while (ofLevel.length > most) ofLevel.splice(ofLevel.indexOf(random.pick(ofLevel)), 1);
+  const wanted = [...ofLevel, ...added];
   const techniques = chosen.filter(t => !inMelody(t) || wanted.includes(t));
   const reach = isGuitar ? base.reach : settings.reach ?? base.reach;
   const texture = isGuitar ? 'patterns' : settings.texture ?? 'patterns';
   const twoChordBars = texture === 'chords' ? Math.max(base.twoChordBars + 0.2, 0.5) : base.twoChordBars;
-  const quickBeats = isStandard ? Math.max(settings.grade - 2, 1) * (settings.bars / 8) : Infinity;
+  // A player who picks a few techniques, or adds fast notes to the level, wants to practice them.
+  const isLimited = isNearLevel && !added.some(t => QUICK.has(t));
+  const quickBeats = isLimited ? Math.max(settings.grade - 2, 1) * (settings.bars / 8) : Infinity;
   const grade = {...base, techniques, moves, reach, neck, texture, twoChordBars, quickBeats};
 
   let best: Composer | undefined;
@@ -241,7 +246,7 @@ export function generate(settings: Settings): Piece {
     if (wanted.every(t => best!.used.has(t))) break;
   }
   const {bars, used} = best!;
-  const missing: Technique[] = wanted.filter(t => !used.has(t));
+  const missing: Technique[] = chosen.filter(t => inMelody(t) && !used.has(t));
   if (techniques.includes('bass')) {
     best!.addBass();
     if (!bars.some(b => b.left.some(e => e.notes.length))) missing.push('bass');
