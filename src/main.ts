@@ -512,7 +512,9 @@ function showPiece(): Music {
   const piece = generate(settings);
   const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
   if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
-  if (piece.instrument === 'voice') about.append(' To hear your first note and the chords, press the metronome or "Listen to me".');
+  if (piece.instrument === 'voice') {
+    about.append(' To hear your first note and the chords, press the metronome or "Listen to me".');
+  }
   return {...settings, piece, id: location.hash};
 }
 
@@ -908,10 +910,11 @@ initCoach(redraw, {
     const tick = 60 / bpm / QUARTER;
     if (chords.length) stopChords = playChords(chords, audioContext().currentTime - chords[0].t * tick, tick);
   },
-  // The player's own metronome goes on, with a new count-in.
-  stop() {
+  // The player's own metronome goes on, with a new count-in. For a singer, that would play the piece again.
+  stop(isFinished) {
     count.textContent = '';
-    if (isTicking) void startTicking();
+    if (isFinished && shown.piece.instrument === 'voice') setTicking(false);
+    else if (isTicking) void startTicking();
     else stopClicks();
   },
 }, showNext);

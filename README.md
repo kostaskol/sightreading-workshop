@@ -199,8 +199,8 @@ settings. A new level keeps your choice.
 | Grades 7 and 8 | Only before you start |
 
 To hear the chords, press the metronome, or press "Listen to me" and then Start. The count-in gives you the key chord
-and then your first note alone. The metronome stops at the end of the piece. The levels are our own, not from an exam
-syllabus. The piano sound is made in the browser, without recordings.
+and then your first note alone. The metronome stops at the end of the piece, also after "Listen to me". The levels are
+our own, not from an exam syllabus. The piano sound is made in the browser, without recordings.
 
 "Listen to me" works as it does for piano and guitar, with these differences:
 

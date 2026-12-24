@@ -67,8 +67,8 @@ export interface Band {
   clicks(count: number, gap: number): Promise<number | null>;
   /** Sounds the key chord and the first note of a sung piece, where no clicks bring it */
   giveKey(): void;
-  /** Ends the clicks that the coach started */
-  stop(): void;
+  /** Ends the clicks that the coach started. `isFinished` when the player reached the end of the piece */
+  stop(isFinished?: boolean): void;
 }
 
 let band: Band;
@@ -344,7 +344,7 @@ function endRun() {
   if (!run) return;
   run.isOver = true;
   playhead.hide();
-  band.stop();
+  band.stop(true);
   const {along} = run;
   const count = along.times.length;
   const steps = [...Array(count).keys()];

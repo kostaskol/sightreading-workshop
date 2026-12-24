@@ -203,6 +203,27 @@ test('app: the metronome of a sung piece stops with its last chord', async () =>
   await app.press('#tick');
 });
 
+test('coach: after a sung piece, the score shows in silence', async () => {
+  await open(`${VOICE}&grade=0&tempo=60`);
+  // A keyboard stands in for the microphone, which is missing here.
+  localStorage.setItem('voice-input', 'midi');
+  await app.press('#tick');
+  await app.press('#listen');
+  await app.press('#again');
+  await app.wait(20);
+  assert.equal(app.find('#tick').ariaPressed, 'true');
+  while (app.find('#result').hidden) await app.wait(0.5);
+  const [clicks, tones] = [app.clicks.length, app.tones.length];
+  assert.equal(app.find('#tick').ariaPressed, 'false');
+  await app.wait(10);
+  assert.deepEqual([app.clicks.length, app.tones.length], [clicks, tones], 'nothing starts again');
+  assert.ok(app.tones.every(t => t.stopped < app.now()), 'no chord goes on');
+  await app.press('#again');
+  await app.wait(1);
+  assert.ok(app.tones.length > tones, 'the next run has its chords');
+  await app.press('#listen');
+});
+
 test('app: the player chooses how often chords sound, and a new level keeps that choice', async () => {
   await open(`#setup=1&${VOICE.slice(1)}&grade=7`);
   const change = (name: string, value: string) => {
