@@ -298,6 +298,8 @@ class Composer {
   private readonly grade: Composition;
   private readonly isPiano: boolean;
   private readonly isGuitar: boolean;
+  /** Widest jump of the tune in semitones. A voice has no key or fret to find a far note. */
+  private readonly widest: number;
   /** Puts in a chosen technique that is still missing wherever it fits. */
   private readonly insists: boolean;
 
@@ -312,6 +314,7 @@ class Composer {
     this.grade = grade;
     this.isPiano = instrument === 'piano';
     this.isGuitar = instrument === 'guitar';
+    this.widest = instrument !== 'voice' ? Infinity : level < 6 ? 9 : 12;
     this.insists = insists;
     this.starts = beatStarts(meter);
     // In 6/8 and its relatives, the beat itself is a dotted quarter.
@@ -1043,6 +1046,8 @@ class Composer {
     const distance = Math.abs(b - a);
     const first = noteIn(key, from.chord, a);
     const second = noteIn(key, to.chord, b);
+    const gap = Math.abs(semitone(key, second) - semitone(key, first));
+    if (gap > this.widest) return 1e-9;
     if (to.isTied) return semitone(key, first) === semitone(key, second) ? 1 : 1e-4;
     const isPassing = !isTone(key, from.chord, a) || !isTone(key, to.chord, b);
     if (isPassing && distance !== 1) return 1e-6;
@@ -1056,7 +1061,6 @@ class Composer {
       weight *= Math.sign(b - a) === Math.sign(to.echo - from.echo) ? 1 : 0.02;
     }
 
-    const gap = Math.abs(semitone(key, second) - semitone(key, first));
     const isAwkward = (distance === 0 && gap > 0) || (distance === 1 && gap > 2) || (distance > 1 && gap === 6);
     if (isAwkward && !this.isMinorSixthRun(first, second, from, to)) weight *= 0.03;
 

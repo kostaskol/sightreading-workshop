@@ -33,6 +33,14 @@ test('voice: every tune is one line in a range that people can sing, and ends on
   }
 });
 
+test('voice: no jump is wider than a sixth, or an octave from Grade 6', () => {
+  for (const {grade, piece, label} of pieces) {
+    const tune = stepsOf(piece).map(s => s.pitches[0]);
+    const jumps = tune.slice(1).map((pitch, i) => Math.abs(pitch - tune[i]));
+    assert.ok(Math.max(...jumps) <= (grade < 6 ? 9 : 12), label);
+  }
+});
+
 test('voice: the level sets how often a chord sounds, after a key chord', () => {
   for (const {grade, piece, label} of pieces) {
     const [key, first, ...chords] = backingOf(piece, LEVELS.voice[grade].backing!);
@@ -42,8 +50,8 @@ test('voice: the level sets how often a chord sounds, after a key chord', () => 
     assert.deepEqual(first.pitches, stepsOf(piece)[0].pitches, label);
     assert.ok(key.dur > 0 && key.t + key.dur === first.t && first.t + first.dur === 0, label);
     if (grade < 4) assert.equal(chords.length, bars.length * meter.beats.length, label);
-    else if (grade < 7) assert.equal(chords.length, bars.reduce((n, b) => n + b.chords.length, 0), label);
-    else assert.equal(chords.length, 0, label);
+    else assert.equal(chords.length, bars.reduce((n, b) => n + b.chords.length, 0), label);
+    assert.equal(backingOf(piece, 'start').length, 2, label);
     chords.forEach((c, i) => assert.equal(c.t + c.dur, chords[i + 1]?.t ?? bars.length * barLength(meter), label));
   }
 });

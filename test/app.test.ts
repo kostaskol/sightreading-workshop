@@ -153,13 +153,13 @@ test('app: voice is an instrument on the home page, and home remembers it', asyn
 });
 
 test('app: the metronome of a sung piece brings the chords of its level, and stops them', async () => {
-  for (const [grade, chords] of [[0, 32], [7, 0]]) {
-    await open(`${VOICE}&grade=${grade}`);
+  for (const [level, chords] of [['0', 32], ['7&chords=start', 0]] as const) {
+    await open(`${VOICE}&grade=${level}`);
     const before = app.tones.length;
     await app.press('#tick');
     await app.wait(0.2);
     const tones = app.tones.slice(before);
-    assert.equal(new Set(tones.map(t => t.time)).size, chords + 2, `grade ${grade}`);
+    assert.equal(new Set(tones.map(t => t.time)).size, chords + 2, `grade ${level}`);
     assert.ok(tones.every(t => t.stopped === Infinity));
     await app.press('#tick');
     assert.ok(tones.every(t => t.stopped < app.now() + 1), 'no chord goes on');
@@ -231,6 +231,8 @@ test('app: the player chooses how often chords sound, and a new level keeps that
     select.value = value;
     select.dispatchEvent(new window.Event('change', {bubbles: true}));
   };
+  assert.match(app.text('#summary'), /start of each bar/);
+  change('backing', 'start');
   assert.match(app.text('#summary'), /first note sound once/);
   change('backing', 'beat');
   assert.match(app.text('#summary'), /on every beat/);

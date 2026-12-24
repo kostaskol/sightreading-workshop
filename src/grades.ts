@@ -350,14 +350,14 @@ const VOICE_LEVELS: (Pick<Grade, 'summary' | 'techniques' | 'reach'> & {backing:
     techniques: [
       'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
     ],
-    reach: 11, backing: 'start',
+    reach: 11, backing: 'bar',
   },
   {
     summary: 'Eleven notes, with busy rhythms and wide jumps.',
     techniques: [
       'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
     ],
-    reach: 11, backing: 'start',
+    reach: 11, backing: 'bar',
   },
 ];
 
