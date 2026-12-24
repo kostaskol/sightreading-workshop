@@ -200,17 +200,16 @@ settings. A new level keeps your choice.
 | Grades 4 and 5 | A fifth | At the start of each bar, and when the chord changes |
 | Grades 6 to 8 | An octave | At the start of each bar, and when the chord changes |
 
-To hear the chords, press the metronome, or press "Listen to me" and then Start. The count-in plays the chords IV,
-V and I, which set the key, and then your first note alone. It takes two bars when a bar has fewer than four clicks.
-The metronome stops at the end of the piece, also after "Listen to me". The levels are
-our own, not from an exam syllabus. The piano sound is made in the browser, without recordings.
+To hear the chords, press the metronome. The count-in plays the chords IV, V and I, which set the key, and then your
+first note alone. It takes two bars when a bar has fewer than four clicks. The metronome stops at the end of the piece.
+The levels are our own, not from an exam syllabus. The piano sound is made in the browser, without recordings.
 
 "Listen to me" works as it does for piano and guitar, with these differences:
 
 - It accepts a note in any octave, and shows the name of your note without the octave.
-- It gives you 120 ms around the beat at every level, because a voice slides into its notes.
 - Repeat a note with a clear consonant, such as "do do". Without a break, two equal notes count as one.
-- "At my pace" plays only the three chords and your first note, because there is no beat to follow.
+- Only "At my pace" is available. It plays the three chords and your first note, and then waits for you. "In time" is
+  off, because the app does not hear a voice well enough for it yet.
 - Use headphones. Without them, the browser tries to remove the chords from the microphone, but some can get through.
 - It needs a microphone. A MIDI keyboard is not in the list.
 

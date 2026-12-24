@@ -81,6 +81,15 @@ let playhead = new Playhead([], []);
 /** Wait for each note, or keep time with a line that moves on */
 type Mode = 'wait' | 'along';
 let mode: Mode = 'along';
+/** What the player chose, which a voice cannot always have */
+let chosen: Mode = 'along';
+
+/** Hearing a voice in time is not good enough yet, so a singer always goes at their own pace. */
+function setPace() {
+  mode = sheet.isVoice ? 'wait' : chosen;
+  pace.querySelector<HTMLInputElement>(`[value='${mode}']`)!.checked = true;
+  pace.querySelector<HTMLInputElement>('[value=along]')!.disabled = sheet.isVoice;
+}
 
 /** A time through the piece with the line */
 interface Run {
@@ -447,6 +456,7 @@ function revealNext() {
 export function showSheet(next: Sheet) {
   const isSame = JSON.stringify([next.steps, next.ticks]) === JSON.stringify([sheet.steps, sheet.ticks]);
   sheet = next;
+  setPace();
   playhead.hide();
   playhead = new Playhead(next.marks, next.rows);
   if (!isSame) {
@@ -701,14 +711,15 @@ export function initCoach(onResize: () => void, clicks: Band, newPiece: () => vo
   band = clicks;
   askForPiece = newPiece;
   try {
-    if (localStorage.getItem(MODE) === 'wait') mode = 'wait';
+    if (localStorage.getItem(MODE) === 'wait') chosen = 'wait';
   } catch {}
-  pace.querySelector<HTMLInputElement>(`[value='${mode}']`)!.checked = true;
+  setPace();
   pace.addEventListener('change', event => {
-    mode = (event.target as HTMLInputElement).value === 'wait' ? 'wait' : 'along';
+    chosen = (event.target as HTMLInputElement).value === 'wait' ? 'wait' : 'along';
     try {
-      localStorage.setItem(MODE, mode);
+      localStorage.setItem(MODE, chosen);
     } catch {}
+    setPace();
     restart();
   });
   try {

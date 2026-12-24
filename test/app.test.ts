@@ -200,14 +200,12 @@ test('app: the metronome of a sung piece stops with its last chord', async () =>
   await app.press('#tick');
 
   await app.press('#tick');
-  app.find('#pace [value=wait]').click();
+  localStorage.setItem('voice-input', 'midi');
   await app.press('#listen');
-  app.find('#pace [value=wait]').dispatchEvent(new window.Event('change', {bubbles: true}));
   await app.wait(45);
   assert.equal(app.find('#tick').ariaPressed, 'true', 'singers at their own pace keep it');
   await app.press('#listen');
   if (app.find('#tick').ariaPressed === 'true') await app.press('#tick');
-  app.find('#pace [value=along]').click();
 
   await open(PIECE);
   before = app.clicks.length;
@@ -231,25 +229,14 @@ test('coach: a sung note shows without its octave', async () => {
   }
 });
 
-test('coach: after a sung piece, the score shows in silence', async () => {
-  await open(`${VOICE}&grade=0&tempo=60`);
-  // A keyboard stands in for the microphone, which is missing here.
-  localStorage.setItem('voice-input', 'midi');
-  await app.press('#tick');
-  await app.press('#listen');
-  await app.press('#again');
-  await app.wait(20);
-  assert.equal(app.find('#tick').ariaPressed, 'true');
-  while (app.find('#result').hidden) await app.wait(0.5);
-  const [clicks, tones] = [app.clicks.length, app.tones.length];
-  assert.equal(app.find('#tick').ariaPressed, 'false');
-  await app.wait(10);
-  assert.deepEqual([app.clicks.length, app.tones.length], [clicks, tones], 'nothing starts again');
-  assert.ok(app.tones.every(t => t.stopped < app.now()), 'no chord goes on');
-  await app.press('#again');
-  await app.wait(1);
-  assert.ok(app.tones.length > tones, 'the next run has its chords');
-  await app.press('#listen');
+test('coach: a singer has only their own pace, and other players keep their choice', async () => {
+  const along = app.find<HTMLInputElement>('#pace [value=along]');
+  assert.ok(along.checked && !along.disabled);
+  await open(`${VOICE}&grade=0`);
+  assert.ok(along.disabled);
+  assert.ok(app.find<HTMLInputElement>('#pace [value=wait]').checked);
+  await open(PIECE);
+  assert.ok(along.checked && !along.disabled);
 });
 
 test('app: the player chooses how often chords sound, and a new level keeps that choice', async () => {
@@ -280,16 +267,14 @@ test('app: the player chooses how often chords sound, and a new level keeps that
 
 test('coach: a singer at their own pace gets the first chords, the first note and nothing else', async () => {
   await open(`${VOICE}&grade=0`);
-  app.find('#pace [value=wait]').click();
+  // A keyboard stands in for the microphone, which is missing here.
+  localStorage.setItem('voice-input', 'midi');
   await app.press('#tick');
   const before = app.tones.length;
   await app.press('#listen');
-  // There is no microphone here, so the change of pace stands in for one that opens.
-  app.find('#pace [value=wait]').dispatchEvent(new window.Event('change', {bubbles: true}));
   assert.ok(app.tones.slice(0, before).every(t => t.stopped < app.now() + 1), 'the chords of the clock stop');
   assert.equal(new Set(app.tones.slice(before).map(t => t.time)).size, 4);
   assert.equal(app.all('#inputs [value=midi]').length, 0, 'a voice needs a microphone');
   await app.press('#listen');
   await app.press('#tick');
-  app.find('#pace [value=along]').click();
 });

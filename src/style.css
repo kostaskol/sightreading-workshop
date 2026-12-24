@@ -1217,6 +1217,12 @@ h1 {
   outline-offset: -3px;
 }
 
+.segmented label:has(:disabled) {
+  color: var(--quiet);
+  background: var(--page);
+  cursor: not-allowed;
+}
+
 /* The label is the visible control. The radio stays for keyboards and screen readers. */
 .segmented input {
   position: absolute;

@@ -50,7 +50,7 @@ ABRSM grade.
 - Long pieces are one continuous scroll, never pages. The music moves up by itself during play, so that the next line
   always shows. The arrow keys or a pedal scroll by whole lines.
 - A changed level is the player's own mix. It survives a new level, and each instrument keeps its own.
-- The app can listen through a microphone, an audio interface or a MIDI keyboard, on piano and guitar. The main
+- The app can listen through a microphone, an audio interface or a MIDI keyboard. Voice has only "At my pace". The main
   mode is Play along: after a count-in, a line moves at the tempo and the app marks each note right, early, late
   or missed. "At my pace" instead waits for the notes of each step and does not check rhythm. The sound never
   leaves the browser.
