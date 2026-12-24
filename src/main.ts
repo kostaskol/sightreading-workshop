@@ -3,7 +3,7 @@ import {fitSheet, READABLE, toAbc} from './abc.ts';
 import {leewayOf} from './along.ts';
 import {audioContext} from './audio.ts';
 import {keepAwake} from './awake.ts';
-import {backingOf} from './backing.ts';
+import {backingOf, leadBars} from './backing.ts';
 import {isAtOwnPace, initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
 import {stepsOf, type Step} from './follow.ts';
 import {choice, find, pool, type Options} from './form.ts';
@@ -799,17 +799,24 @@ const leadIn = () => chimes().filter(c => c.t < 0);
 
 const isWaiting = () => isAtOwnPace() && find('#listen').ariaPressed === 'true';
 
-/** Counts in, and plays the chords of a sung piece. Only the lead-in sounds where the music waits for the singer */
+const countInBars = () => (shown.piece.instrument === 'voice' ? leadBars(METERS[shown.meter]) : 1);
+
+/**
+ * Counts in, and plays the chords of a sung piece. Only the lead-in sounds where the music waits for the singer
+ * @returns the time of the first beat after the count-in, or null when stopped first
+ */
 async function startClicks(beats: number[], run?: Run): Promise<number | null> {
   stopChords();
   const chords = isWaiting() ? leadIn() : chimes();
   prepare(chords);
-  const first = await metronome.start(beats, run);
+  const countIn = countInBars();
+  const first = await metronome.start(beats, {...run, countIn});
   if (first === null) return null;
+  const start = first + countIn * sum(beats);
   // A lead-in can have started since.
   stopChords();
-  if (chords.length) stopChords = playChords(chords, first + sum(beats), 60 / bpm / QUARTER);
-  return first;
+  if (chords.length) stopChords = playChords(chords, start, 60 / bpm / QUARTER);
+  return start;
 }
 
 function stopClicks() {
@@ -824,12 +831,12 @@ async function startTicking() {
   const {instrument, bars} = shown.piece;
   // A singer needs no clicks once the chords are over.
   const isEnding = instrument === 'voice' && !isWaiting();
-  const first = await startClicks(beats, isEnding ? {
-    clicks: beats.length * (bars.length + 1),
+  const start = await startClicks(beats, isEnding ? {
+    clicks: beats.length * (bars.length + countInBars()),
     onEnd: () => setTicking(false),
   } : {});
-  if (first === null) return;
-  lineStart = first + sum(beats);
+  if (start === null) return;
+  lineStart = start;
   if (follow.checked) moveWithClicks(lineStart);
 }
 
@@ -890,12 +897,10 @@ find('#again').addEventListener('click', () => {
 
 initCoach(redraw, {
   tempo: () => bpm,
-  async countIn() {
+  countIn() {
     stopLine();
     tickedId = shown.id;
-    const beats = gaps();
-    const first = await startClicks(beats, {isQuiet: !isTicking});
-    return first === null ? null : first + sum(beats);
+    return startClicks(gaps(), {isQuiet: !isTicking});
   },
   clicks(clicks, gap) {
     stopLine();

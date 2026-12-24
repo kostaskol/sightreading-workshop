@@ -1,11 +1,14 @@
 import {stepsOf} from './follow.ts';
 import type {Backing} from './grades.ts';
 import type {Piece} from './generate.ts';
-import {barLength, degreeOf, noteIn, semitone, sum, triad, type Chord, type Key} from './theory.ts';
+import {clicksOf} from './metronome.ts';
+import {
+  barLength, degreeOf, dominantOf, noteIn, semitone, sum, triad, type Chord, type Key, type Meter,
+} from './theory.ts';
 
 /** A piano chord under a sung tune, or its first note */
 export interface Chime {
-  /** Ticks from the first beat of the piece. The key chord and the first note come before it */
+  /** Ticks from the first beat of the piece. The cadence and the first note come before it */
   t: number;
   dur: number;
   /** Sounding MIDI pitches */
@@ -20,10 +23,22 @@ function voicing(key: Key, chord: Chord): number[] {
   return steps.map(step => semitone(key, noteIn(key, chord, step)) + 12);
 }
 
-/**
- * The chords that keep a singer in tune. The bar before the tune always gives the key chord and then the first note
- * alone, since a note is hard to pick out of a chord
- */
+/** Bars before a sung tune, enough for three chords and the first note with a click each */
+export const leadBars = (meter: Meter) => (clicksOf(meter).length < 4 ? 2 : 1);
+
+/** The chords IV, V and I set the key. Then the first note comes alone, since it is hard to pick out of a chord. */
+function leadIn(piece: Piece): Chime[] {
+  const {key, meter} = piece;
+  const bars = leadBars(meter);
+  const clicks = Array<number[]>(bars).fill(clicksOf(meter)).flat();
+  const cadence = [triad(3), dominantOf(key, 0, false), triad(0)].map(chord => voicing(key, chord));
+  return [...cadence, stepsOf(piece)[0].pitches].map((pitches, i) => {
+    const t = sum(clicks.slice(0, i)) - bars * barLength(meter);
+    return {t, dur: i < 3 ? clicks[i] : -t, pitches};
+  });
+}
+
+/** The chords that keep a singer in tune, after the lead-in that every piece has */
 export function backingOf(piece: Piece, backing: Backing): Chime[] {
   const {key, meter, bars} = piece;
   const length = barLength(meter);
@@ -35,10 +50,8 @@ export function backingOf(piece: Piece, backing: Backing): Chime[] {
     });
   });
   const ends = [...chimes.slice(1).map(c => c.t), bars.length * length];
-  const half = starts[meter.split] || length / 2;
   return [
-    {t: -length, dur: half, pitches: voicing(key, triad(0))},
-    {t: half - length, dur: length - half, pitches: stepsOf(piece)[0].pitches},
+    ...leadIn(piece),
     ...chimes.map((chime, i) => ({...chime, dur: ends[i] - chime.t})),
   ];
 }

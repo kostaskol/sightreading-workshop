@@ -61,11 +61,11 @@ export interface Sheet {
 export interface Band {
   /** Quarter notes a minute */
   tempo(): number;
-  /** Clicks one bar to count in. Resolves to the time of the first beat after it, or null when stopped first */
+  /** Clicks to count in. Resolves to the time of the first beat after it, or null when stopped first */
   countIn(): Promise<number | null>;
   /** Clicks a number of times, a gap apart in seconds. Resolves to the time of the first click */
   clicks(count: number, gap: number): Promise<number | null>;
-  /** Sounds the key chord and the first note of a sung piece, where no clicks bring it */
+  /** Sounds the chords and the first note that come before a sung piece, where no clicks bring it */
   giveKey(): void;
   /** Ends the clicks that the coach started. `isFinished` when the player reached the end of the piece */
   stop(isFinished?: boolean): void;
@@ -124,7 +124,9 @@ type Grade = 'right' | 'off-time' | 'wrong';
 
 /** Shows the note just played, colored like the notes on the music */
 function showHeard(pitch: number, grade: Grade) {
-  const name = (sheet.useFlats ? FLATS : SHARPS)[pitch % 12] + (Math.floor(pitch / 12) - 1);
+  // Singers choose their own octave, so its number would look like a mistake.
+  const octave = sheet.isVoice ? '' : Math.floor(pitch / 12) - 1;
+  const name = (sheet.useFlats ? FLATS : SHARPS)[pitch % 12] + octave;
   const words: Record<Grade, string> = {'right': 'right', 'off-time': 'off the beat', 'wrong': 'wrong'};
   const hidden = Object.assign(document.createElement('span'), {className: 'sr-only', textContent: ` ${words[grade]}`});
   heard.replaceChildren(name, hidden);

@@ -46,17 +46,20 @@ test('voice: jumps stay within the limit of the level, and no note comes four ti
   }
 });
 
-test('voice: the level sets how often a chord sounds, after a key chord', () => {
+test('voice: the level sets how often a chord sounds, after a cadence', () => {
   for (const {grade, piece, label} of pieces) {
-    const [key, first, ...chords] = backingOf(piece, LEVELS.voice[grade].backing!);
+    const all = backingOf(piece, LEVELS.voice[grade].backing!);
+    const [lead, chords] = [all.slice(0, 4), all.slice(4)];
     const {meter, bars} = piece;
-    assert.equal(key.t, -barLength(meter), label);
-    assert.equal(key.pitches[0] % 12, semitone(piece.key, {step: 28 + piece.key.letter, alt: 0}) % 12, label);
-    assert.deepEqual(first.pitches, stepsOf(piece)[0].pitches, label);
-    assert.ok(key.dur > 0 && key.t + key.dur === first.t && first.t + first.dur === 0, label);
+    const tonic = semitone(piece.key, {step: 28 + piece.key.letter, alt: 0});
+    const degrees = lead.slice(0, 3).map(c => (c.pitches[0] - tonic + 120) % 12);
+    assert.deepEqual(degrees, [5, 7, 0], label);
+    assert.deepEqual(lead[3].pitches, stepsOf(piece)[0].pitches, label);
+    assert.equal(lead[0].t, -barLength(meter) * (meter.beats.length < 4 ? 2 : 1), label);
+    lead.forEach((c, i) => assert.ok(c.dur > 0 && c.t + c.dur === (lead[i + 1]?.t ?? 0), label));
     if (grade < 4) assert.equal(chords.length, bars.length * meter.beats.length, label);
     else assert.equal(chords.length, bars.reduce((n, b) => n + b.chords.length, 0), label);
-    assert.equal(backingOf(piece, 'start').length, 2, label);
+    assert.equal(backingOf(piece, 'start').length, 4, label);
     chords.forEach((c, i) => assert.equal(c.t + c.dur, chords[i + 1]?.t ?? bars.length * barLength(meter), label));
   }
 });
@@ -129,6 +132,13 @@ test('listening to a voice: a right tune passes in every octave, with slides and
       assert.equal(follower.at, TUNE.length, label);
       assert.ok(verdicts.every(v => v.isRight), label);
     }
+  }
+});
+
+test('listening to a voice: a note that starts again counts once, in every octave', () => {
+  for (const octave of [0, -12, -24]) {
+    const {verdicts} = judge(sing(evenly([72, 72, 71, 71, 67].map(p => p + octave))), [72, 71, 67]);
+    assert.deepEqual(verdicts, [72, 71, 67].map(pitch => ({isRight: true, pitch})), `octave ${octave}`);
   }
 });
 

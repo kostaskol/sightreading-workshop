@@ -128,7 +128,8 @@ export class Follower {
       this.misses = 0;
       if (++this.matches < AGREE) return null;
       this.judged = pluck.id;
-      this.last = {pitch: wanted, time: time - pluck.age};
+      // A voice can be right in another octave, and the note that rings on is the one it sang.
+      this.last = {pitch: scores[best] === scores[wanted] ? best : wanted, time: time - pluck.age};
       this.played.set(wanted, time);
       this.at++;
       return {isRight: true, pitch: wanted};

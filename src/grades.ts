@@ -63,7 +63,7 @@ export type Texture = keyof typeof TEXTURES;
 export const BACKINGS = {
   beat: 'A piano chord sounds on every beat.',
   bar: 'A piano chord sounds at the start of each bar, and when the chord changes.',
-  start: 'The key chord and your first note sound once, before you start.',
+  start: 'Three chords and your first note sound once, before you start.',
 };
 
 export type Backing = keyof typeof BACKINGS;

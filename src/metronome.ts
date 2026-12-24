@@ -15,7 +15,7 @@ export function toTempo(text: string | null, rate = 1): number | null {
 }
 
 /** Where a bar has only one beat, the clicks count its eighth notes. One click does not give a tempo. */
-const clicksOf = ({beats}: Meter) => (beats.length > 1 ? beats : [6, 6, 6]);
+export const clicksOf = ({beats}: Meter) => (beats.length > 1 ? beats : [6, 6, 6]);
 
 /** Seconds from each click to the next, through one bar. The tempo counts quarter notes in every meter. */
 export const clickGaps = (meter: Meter, tempo: number) => clicksOf(meter).map(t => (t / QUARTER) * (60 / tempo));
@@ -32,6 +32,8 @@ export function clickNote(meter: Meter): {sign: string; rate: number} {
 const AHEAD = 0.1;
 
 export interface Run {
+  /** Bars to count in, 1 if not given */
+  countIn?: number;
   /** Clicks only during the count-in, and goes on counting the beats without a sound. It can change at any time */
   isQuiet?: boolean;
   /** Stops after this many clicks, the count-in included */
@@ -41,7 +43,7 @@ export interface Run {
 }
 
 /**
- * Clicks on every beat, louder on the first beat of the bar. The first bar is a count-in.
+ * Clicks on every beat, louder on the first beat of the bar, after a count-in.
  * `onBeat` runs as each click sounds.
  */
 export class Metronome {
@@ -51,7 +53,8 @@ export class Metronome {
   private gaps: number[] = [];
   private next = 0;
   private beat = 0;
-  private isCountIn = true;
+  /** Bars of the count-in still to come */
+  private countIn = 1;
   private onBeat: (beat: number, isCountIn: boolean) => void;
 
   constructor(onBeat: (beat: number, isCountIn: boolean) => void) {
@@ -68,7 +71,9 @@ export class Metronome {
    * Starts with a count-in
    * @returns the time of the first click on the audio clock, or null when another start or a stop came first
    */
-  async start(gaps: number[], {isQuiet = false, clicks = Infinity, onEnd}: Run = {}): Promise<number | null> {
+  async start(
+    gaps: number[], {countIn = 1, isQuiet = false, clicks = Infinity, onEnd}: Run = {},
+  ): Promise<number | null> {
     this.stop();
     this.isOn = true;
     this.isQuiet = isQuiet;
@@ -78,7 +83,7 @@ export class Metronome {
     this.noise ??= makeNoise(context);
     this.gaps = gaps;
     this.beat = 0;
-    this.isCountIn = true;
+    this.countIn = countIn;
     const run = this.run;
     // The audio clock jumps forward once the sound starts.
     await context.resume();
@@ -105,12 +110,13 @@ export class Metronome {
         setTimeout(() => run === this.run && this.onEnd?.(), (this.next - context.currentTime) * 1000);
         return;
       }
-      const {beat, isCountIn, run} = this;
+      const {beat, run} = this;
+      const isCountIn = this.countIn > 0;
       if (isCountIn || !this.isQuiet) this.click(this.next, beat === 0);
       setTimeout(() => run === this.run && this.onBeat(beat, isCountIn), (this.next - context.currentTime) * 1000);
       this.next += this.gaps[beat];
       this.beat = (beat + 1) % this.gaps.length;
-      if (this.beat === 0) this.isCountIn = false;
+      if (this.beat === 0) this.countIn--;
     }
   }
 
