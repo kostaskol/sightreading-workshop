@@ -36,6 +36,8 @@ export interface Run {
   isQuiet?: boolean;
   /** Stops after this many clicks, the count-in included */
   clicks?: number;
+  /** Runs one beat after the last of those clicks */
+  onEnd?: () => void;
 }
 
 /**
@@ -58,17 +60,20 @@ export class Metronome {
 
   isOn = false;
   isQuiet = false;
-  private left = Infinity;
+  /** Clicks still to come. It can change at any time */
+  left = Infinity;
+  private onEnd?: () => void;
 
   /**
    * Starts with a count-in
    * @returns the time of the first click on the audio clock, or null when another start or a stop came first
    */
-  async start(gaps: number[], {isQuiet = false, clicks = Infinity}: Run = {}): Promise<number | null> {
+  async start(gaps: number[], {isQuiet = false, clicks = Infinity, onEnd}: Run = {}): Promise<number | null> {
     this.stop();
     this.isOn = true;
     this.isQuiet = isQuiet;
     this.left = clicks;
+    this.onEnd = onEnd;
     const context = audioContext();
     this.noise ??= makeNoise(context);
     this.gaps = gaps;
@@ -96,6 +101,8 @@ export class Metronome {
     while (this.next < context.currentTime + AHEAD) {
       if (this.left-- <= 0) {
         this.stop();
+        const {run} = this;
+        setTimeout(() => run === this.run && this.onEnd?.(), (this.next - context.currentTime) * 1000);
         return;
       }
       const {beat, isCountIn, run} = this;

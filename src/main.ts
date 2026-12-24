@@ -1,23 +1,27 @@
 import abcjs, {type AbsoluteElement, type TuneObject, type VoiceItemNote} from 'abcjs';
 import {fitSheet, READABLE, toAbc} from './abc.ts';
 import {leewayOf} from './along.ts';
+import {audioContext} from './audio.ts';
 import {keepAwake} from './awake.ts';
+import {backingOf} from './backing.ts';
 import {isAtOwnPace, initCoach, isPlayingAlong, moveWithClicks, showSheet, stopCoach, stopPlayAlong} from './coach.ts';
 import {stepsOf, type Step} from './follow.ts';
 import {choice, find, pool, type Options} from './form.ts';
 import {BAR_COUNTS, generate, misfits, type Piece, type Settings} from './generate.ts';
 import {
-  ACCOMPANIMENTS, CHORDS, COMMON, GRADES, harderKeys, harderMeters, INSTRUMENTS, LEVELS, nameOf, NOTES, playable,
-  RHYTHMS, TECHNIQUES, TEXTURES, THUMB, type Focus, type Grade, type Instrument, type Technique, type Texture,
+  ACCOMPANIMENTS, BACKINGS, CHORDS, COMMON, GRADES, harderKeys, harderMeters, INSTRUMENTS, LEVELS, nameOf, NOTES,
+  playable, RHYTHMS, TECHNIQUES, TEXTURES, THUMB,
+  type Backing, type Focus, type Grade, type Instrument, type Technique, type Texture,
 } from './grades.ts';
-import {clickGaps, clickNote, Metronome, TEMPO, toTempo} from './metronome.ts';
+import {clickGaps, clickNote, Metronome, TEMPO, toTempo, type Run} from './metronome.ts';
+import {playChords, prepare} from './piano.ts';
 import {
   addressOfScales, initScales, limitTonics, readScales, type ScaleAddress,
 } from './scale-setup.ts';
 import {
   drillsOf, keyOf, METER, SCALES, titleOf, TONICS, writeScale, type ScaleName, type Tonic,
 } from './scales.ts';
-import {KEYS, METERS, sum} from './theory.ts';
+import {KEYS, METERS, QUARTER, sum} from './theory.ts';
 
 const home = find('#home');
 const scaleSetup = find<HTMLFormElement>('#scale-setup');
@@ -50,7 +54,7 @@ const quickBars = find<HTMLSelectElement>('#quick-bars');
 const next = find('#next');
 const count = find('#count');
 
-type SelectName = 'grade' | 'bars' | 'moves' | 'reach' | 'neck';
+type SelectName = 'grade' | 'bars' | 'moves' | 'reach' | 'neck' | 'backing';
 const fields = setup.elements as unknown as Record<SelectName, HTMLSelectElement> & {
   texture: RadioNodeList; fingers: HTMLInputElement;
 };
@@ -117,18 +121,22 @@ function setInstrument(instrument: Instrument) {
 }
 
 function getFocus(): Focus {
-  const isGuitar = getInstrument() === 'guitar';
+  const instrument = getInstrument();
+  const isGuitar = instrument === 'guitar';
+  const isPiano = instrument === 'piano';
   const ticked = techniqueRows.filter(r => r.box.checked).map(r => r.technique);
   return {
-    techniques: playable(ticked, getInstrument()),
+    techniques: playable(ticked, instrument),
     moves: Number(fields.moves.value),
-    reach: isGuitar ? getLevel().reach : Number(fields.reach.value),
-    texture: isGuitar ? 'patterns' : fields.texture.value as Texture,
+    reach: isPiano ? Number(fields.reach.value) : getLevel().reach,
+    texture: isPiano ? fields.texture.value as Texture : 'patterns',
     neck: isGuitar ? Number(fields.neck.value) : undefined,
   };
 }
 
 const getGrade = () => Number(fields.grade.value);
+/** Undefined when the level decides */
+const getBacking = () => (getInstrument() === 'voice' && fields.backing.value as Backing) || undefined;
 const getLevel = () => LEVELS[getInstrument()][getGrade()];
 
 /** The player changed what the level brings. The left-hand choice does not count. */
@@ -139,7 +147,7 @@ function setFocus({techniques, moves, reach, texture, neck}: Focus) {
   fields.moves.value = `${moves}`;
   fields.reach.value = `${reach}`;
   if (getInstrument() === 'piano') fields.texture.value = texture;
-  else fields.neck.value = `${neck}`;
+  if (neck) fields.neck.value = `${neck}`;
   fields.moves.closest('label')!.hidden = neck === 1;
   const focus = getFocus();
   const level = getLevel();
@@ -149,7 +157,7 @@ function setFocus({techniques, moves, reach, texture, neck}: Focus) {
   const tooHard = harderKeys(keys.get(), getGrade(), getInstrument());
   const hard = [listKeys(tooHard), ...harderMeters(meters.get(), getGrade())].filter(Boolean).join(', ');
   const warning = hard && ` Harder than this level: ${hard}.`;
-  const text = describe(focus, getGrade(), getInstrument()) + warning;
+  const text = describe(focus, getGrade(), getInstrument(), getBacking()) + warning;
   // Screen readers read this line again on every write.
   if (summary.textContent !== text) summary.textContent = text;
   const tucked = techniques.filter(t => !COMMON.includes(t) && (texture === 'patterns' || !(t in ACCOMPANIMENTS)));
@@ -215,6 +223,7 @@ function goToSetup(source = pieceAddress()) {
 
 type Address = Settings & Focus & {
   instrument: Instrument; fingers: boolean; keys: string[]; meters: string[]; tempo: number; line: boolean;
+  backing?: Backing;
 };
 
 /** The address holds the whole piece, so Back, reload and shared links all work. */
@@ -246,8 +255,8 @@ function readAddress(source = pieceAddress() || recall().slice(1)): Address {
     instrument,
     grade,
     techniques: playable(chosen ?? level.techniques, instrument),
-    moves: readNumber('moves', level.moves),
-    reach: instrument === 'guitar' ? level.reach : readNumber('reach', level.reach),
+    moves: instrument === 'voice' ? level.moves : readNumber('moves', level.moves),
+    reach: instrument === 'piano' ? readNumber('reach', level.reach) : level.reach,
     neck: instrument === 'guitar' ? readNumber('neck', level.neck) : undefined,
     texture: instrument === 'piano' && Object.hasOwn(TEXTURES, params.get('texture') ?? '')
       ? params.get('texture') as Texture : 'patterns',
@@ -258,6 +267,8 @@ function readAddress(source = pieceAddress() || recall().slice(1)): Address {
     bars: Number(read('bars')),
     seed: Number(params.get('seed')) >>> 0,
     fingers: params.get('fingers') !== 'off',
+    backing: instrument === 'voice' && Object.hasOwn(BACKINGS, params.get('chords') ?? '')
+      ? params.get('chords') as Backing : undefined,
     tempo: toTempo(params.get('tempo')) ?? level.tempo,
     line: params.get('line') === 'on',
   };
@@ -281,6 +292,7 @@ function address({key, meter, seed}: Pick<Settings, 'key' | 'meter' | 'seed'>): 
     meters: meters.get().join(),
     bars: bars.value,
     fingers: fields.fingers.checked ? 'on' : 'off',
+    ...(getBacking() && {chords: getBacking()}),
     ...(bpm !== getLevel().tempo && {tempo: `${bpm}`}),
     ...(follow.checked && {line: 'on'}),
     seed: `${seed}`,
@@ -308,6 +320,7 @@ function fillForms(settings = readAddress()): Address {
   keys.set(settings.keys);
   meters.set(settings.meters);
   fields.fingers.checked = settings.fingers;
+  fields.backing.value = settings.backing ?? '';
   keysMenu.button.textContent = nameChoice(settings.keys, id => KEYS[id].name, 'keys');
   metersMenu.button.textContent = nameChoice(settings.meters, id => id, 'time signatures');
   setTempo(settings.tempo, settings.meter);
@@ -412,15 +425,18 @@ function listKeys(ids: string[]): string {
   }).join(', ');
 }
 
-function describe(focus: Focus, grade: number, instrument: Instrument): string {
+function describe(focus: Focus, grade: number, instrument: Instrument, chosen?: Backing): string {
   const level = LEVELS[instrument][grade];
   const {name, summary, newKeys} = level;
+  const backing = chosen ?? level.backing;
+  const chords = backing ? ` ${BACKINGS[backing]}` : '';
   if (isLevelDefault(focus, level)) {
-    return newKeys.length ? `${summary} New keys at this level: ${listKeys(newKeys)}.` : summary;
+    return `${summary}${chords}${newKeys.length ? ` New keys at this level: ${listKeys(newKeys)}.` : ''}`;
   }
   const names = focus.techniques.filter(t => !(t in ACCOMPANIMENTS)).map(t => nameOf(t, instrument).toLowerCase());
   const list = new Intl.ListFormat('en').format(names);
   const content = names.length > 4 ? `${names.length} techniques` : list || 'plain rhythms';
+  if (instrument === 'voice') return `Your mix on ${name}: ${content}.${chords}`;
   if (instrument === 'guitar') return `Your mix on ${name}: ${content}. ${describeNeck(focus)}`;
   const takesTurns = focus.texture === 'patterns' && focus.techniques.length === names.length;
   return [
@@ -460,8 +476,8 @@ function show() {
     if (changesScreen && screen === scaleSetup) fillScales(readScaleAddress());
     if (changesScreen && screen === setup) fillForms();
     if (screen === home) showInstrument();
-    setupTitle.textContent = `${getInstrument() === 'guitar' ? 'Guitar' : 'Piano'} ${
-      mode === 'scales' ? 'scales' : 'sight-reading'} settings`;
+    const instrument = getInstrument();
+    setupTitle.textContent = `${INSTRUMENTS[instrument]} ${mode === 'scales' ? 'scales' : 'sight-reading'} settings`;
     scrollTo(0, 0);
     (screen === home ? find('#home h1') : setupTitle).focus();
     return;
@@ -469,6 +485,7 @@ function show() {
   next.textContent = mode === 'scales' ? 'Next scale' : 'New piece';
   const music = mode === 'scales' ? showScale() : showPiece();
   store(LAST_MODE, mode);
+  tick.ariaLabel = tick.title = music.piece.instrument === 'voice' ? 'Metronome and piano chords' : 'Metronome';
   if (changesScreen || music.id !== shown.id) toTop();
   if (changesScreen) {
     find(asksForPiece ? '#next' : '#open-setup').focus();
@@ -479,7 +496,7 @@ function show() {
 }
 
 /** What the music screen needs to know, in both modes */
-interface Music extends Pick<Address, 'key' | 'meter' | 'fingers' | 'grade'> {
+interface Music extends Pick<Address, 'key' | 'meter' | 'fingers' | 'grade' | 'backing'> {
   piece: Piece;
   /** Tells one piece or scale from the next */
   id: string;
@@ -490,11 +507,12 @@ function showPiece(): Music {
   remember(location.hash);
   title.textContent = `${KEYS[settings.key].name}, ${settings.meter}`;
   const unused = misfits(settings.techniques, settings.meter).map(t => TECHNIQUES[t].toLowerCase());
-  about.textContent = describe(settings, settings.grade, settings.instrument);
+  about.textContent = describe(settings, settings.grade, settings.instrument, settings.backing);
   if (unused.length) about.append(` Not possible in ${settings.meter}: ${unused.join(', ')}.`);
   const piece = generate(settings);
   const missing = piece.missing.map(t => nameOf(t, piece.instrument).toLowerCase());
   if (missing.length) about.append(` Not in this piece: ${missing.join(', ')}.`);
+  if (piece.instrument === 'voice') about.append(' To hear your first note and the chords, press the metronome or "Listen to me".');
   return {...settings, piece, id: location.hash};
 }
 
@@ -550,12 +568,15 @@ function draw(music: Music) {
   const {piece, grade} = music;
   lay(music);
   const steps = stepsOf(piece);
+  const isVoice = piece.instrument === 'voice';
   showSheet({
     steps: steps.map(step => step.pitches),
     ticks: steps.map(step => step.t),
     ...playedNotes(tune, steps),
-    leeway: leewayOf(grade),
+    // A voice slides into its notes, so a singer gets the room of a beginner.
+    leeway: leewayOf(isVoice ? 0 : grade),
     useFlats: piece.key.fifths < 0,
+    isVoice,
     reveal,
   });
 }
@@ -764,11 +785,47 @@ function gaps() {
   return clickGaps(METERS[shown.meter], bpm);
 }
 
+let stopChords = () => {};
+
+const chimes = () => {
+  const backing = shown.backing ?? LEVELS[shown.piece.instrument][shown.grade].backing;
+  return backing ? backingOf(shown.piece, backing) : [];
+};
+
+/** What a singer hears before the first beat */
+const leadIn = () => chimes().filter(c => c.t < 0);
+
+const isWaiting = () => isAtOwnPace() && find('#listen').ariaPressed === 'true';
+
+/** Counts in, and plays the chords of a sung piece. Only the lead-in sounds where the music waits for the singer */
+async function startClicks(beats: number[], run?: Run): Promise<number | null> {
+  stopChords();
+  const chords = isWaiting() ? leadIn() : chimes();
+  prepare(chords);
+  const first = await metronome.start(beats, run);
+  if (first === null) return null;
+  // A lead-in can have started since.
+  stopChords();
+  if (chords.length) stopChords = playChords(chords, first + sum(beats), 60 / bpm / QUARTER);
+  return first;
+}
+
+function stopClicks() {
+  metronome.stop();
+  stopChords();
+}
+
 async function startTicking() {
   tickedId = shown.id;
   stopLine();
   const beats = gaps();
-  const first = await metronome.start(beats);
+  const {instrument, bars} = shown.piece;
+  // A singer needs no clicks once the chords are over.
+  const isEnding = instrument === 'voice' && !isWaiting();
+  const first = await startClicks(beats, isEnding ? {
+    clicks: beats.length * (bars.length + 1),
+    onEnd: () => setTicking(false),
+  } : {});
   if (first === null) return;
   lineStart = first + sum(beats);
   if (follow.checked) moveWithClicks(lineStart);
@@ -784,7 +841,7 @@ function setTicking(isOn: boolean) {
   isTicking = isOn;
   if (isPlayingAlong()) metronome.isQuiet = !isOn;
   else if (isOn) void startTicking();
-  else metronome.stop();
+  else stopClicks();
   if (!isOn) stopLine();
   tick.ariaPressed = `${isOn}`;
   if (!isPlayingAlong()) count.textContent = '';
@@ -835,18 +892,27 @@ initCoach(redraw, {
     stopLine();
     tickedId = shown.id;
     const beats = gaps();
-    const first = await metronome.start(beats, {isQuiet: !isTicking});
+    const first = await startClicks(beats, {isQuiet: !isTicking});
     return first === null ? null : first + sum(beats);
   },
   clicks(clicks, gap) {
     stopLine();
+    stopChords();
     return metronome.start([gap, gap, gap, gap], {clicks});
+  },
+  giveKey() {
+    stopChords();
+    // Singers at their own pace can take longer than the clock.
+    metronome.left = Infinity;
+    const chords = leadIn();
+    const tick = 60 / bpm / QUARTER;
+    if (chords.length) stopChords = playChords(chords, audioContext().currentTime - chords[0].t * tick, tick);
   },
   // The player's own metronome goes on, with a new count-in.
   stop() {
     count.textContent = '';
     if (isTicking) void startTicking();
-    else metronome.stop();
+    else stopClicks();
   },
 }, showNext);
 addEventListener('hashchange', show);

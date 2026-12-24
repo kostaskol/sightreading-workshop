@@ -34,7 +34,8 @@ ABRSM grade.
 
 ## Capabilities and Constraints
 
-- Instruments: piano and guitar. Guitar has one staff, neck positions and fretting fingers, and no tablature.
+- Instruments: piano, guitar and voice. Guitar has one staff, neck positions and fretting fingers, and no tablature.
+  Voice (solfège) sings one tune over piano chords that keep the singer in tune. It has no Scales mode.
 - Settings: instrument, level (Initial to Grade 8), one or more keys, one or more time signatures, 8 to 32 bars,
   finger numbers on or off. With several keys or times selected, each new piece picks one of each at random.
 - Each level shows an estimate of years of experience and a plain summary. The estimates are ours, not from ABRSM.
@@ -64,14 +65,14 @@ ABRSM grade.
   metronome, at the top.
   The line moves through the music with the clicks, in grey, so that blue keeps one meaning: a note to play. A tempo
   change counts in again, so the line keeps time. The count-in shows as a large number over the music.
-- The metronome is the only sound. No playback of the music, accounts or saved history.
+- The metronome and the piano chords for voice are the only sounds. No playback of the tune, accounts or saved history.
 - Not affiliated with ABRSM. Do not use its branding.
 
 ## Brand Commitments
 
-- One calm color for each instrument (pale blue for piano, pale green for guitar) behind the title and controls. The
-  music sits on a white sheet with round top corners. Main controls are round. The owner asked for fewer rectangles
-  and for ideas from Sight Reading Factory on 2026-12-23. Do not copy its logo, colors or icons.
+- One calm color for each instrument (pale blue for piano, pale green for guitar, pale violet for voice) behind the
+  title and controls. The music sits on a white sheet with round top corners. Main controls are round. The owner asked
+  for fewer rectangles and for ideas from Sight Reading Factory on 2026-12-23. Do not copy its logo, colors or icons.
 - Controls stay the familiar ones from good everyday web tools.
 - The names "Piano sight-reading" and "Guitar sight-reading" are plain descriptions.
 

@@ -21,7 +21,7 @@ export function toAbc({instrument, key, meter, bars}: Piece, name: string, meter
   });
   const marksOf = (hand: 'right' | 'left') => {
     const line = timed(hand);
-    if (isGuitar || !line.length || line[0].event.fingers) return undefined;
+    if (instrument !== 'piano' || !line.length || line[0].event.fingers) return undefined;
     return fingerMarks(line, key, hand);
   };
   const marks = layout.fingers ? {right: marksOf('right'), left: marksOf('left')} : {};
@@ -59,10 +59,10 @@ export function toAbc({instrument, key, meter, bars}: Piece, name: string, meter
     }).join('');
   };
 
-  const hasLeft = !isGuitar || bars.some(b => b.left.length);
-  const staves = !isGuitar ? ['%%score {RH | LH}', 'V:RH clef=treble', 'V:LH clef=bass']
+  const hasLeft = instrument === 'piano' || bars.some(b => b.left.length);
+  const staves = instrument === 'piano' ? ['%%score {RH | LH}', 'V:RH clef=treble', 'V:LH clef=bass']
     : hasLeft ? ['%%score (RH LH)', 'V:RH clef=treble-8 stem=up', 'V:LH clef=treble-8 stem=down']
-    : ['V:RH clef=treble-8'];
+    : [`V:RH clef=${isGuitar ? 'treble-8' : 'treble'}`];
   const lines = ['X:1', `M:${meterName}`, 'L:1/16', `K:${name}`, '%%stretchlast 1', ...staves];
   for (let i = 0; i < bars.length; i += layout.barsPerLine) {
     const row = bars.slice(i, i + layout.barsPerLine);
@@ -116,7 +116,7 @@ function writeNote(note: Note, key: Key, accidentals: Map<number, number>): stri
 /** Below this scale the staff is too small to read from the keyboard. */
 export const READABLE = 0.8;
 const LARGEST = 2;
-const LINE_HEIGHT = {piano: 175, guitar: 120};
+const LINE_HEIGHT = {piano: 175, guitar: 120, voice: 120};
 
 /**
  * Picks how many bars go on a line and how large to draw them, for a space in pixels.

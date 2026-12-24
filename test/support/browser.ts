@@ -13,6 +13,8 @@ export async function openApp(hash: string) {
   let clock = 0;
   let frames: (() => void)[] = [];
   const clicks: number[] = [];
+  /** Piano notes, which are longer than a click */
+  const tones: {time: number; stopped: number}[] = [];
   const key: {onmidimessage: ((event: object) => void) | null} = {onmidimessage: null};
 
   class Sound {
@@ -32,15 +34,28 @@ export async function openApp(hash: string) {
       addEventListener() {}
       async resume() {}
       getOutputTimestamp = () => ({contextTime: clock, performanceTime: 1});
-      createBuffer = (_: number, length: number) => ({getChannelData: () => new Float32Array(length)});
+      createBuffer = (_: number, length: number) => ({length, getChannelData: () => new Float32Array(length)});
     },
     AudioBufferSourceNode: class extends Sound {
+      private readonly length: number;
+      private readonly tone = {time: 0, stopped: Infinity};
+      constructor(_: object, {buffer}: {buffer: {length: number}}) {
+        super();
+        this.length = buffer.length;
+      }
       start(time: number) {
-        clicks.push(time);
+        this.tone.time = time;
+        if (this.length > 48000) tones.push(this.tone);
+        else clicks.push(time);
+      }
+      stop(time: number) {
+        this.tone.stopped = time;
       }
     },
     BiquadFilterNode: Sound,
-    GainNode: Sound,
+    GainNode: class extends Sound {
+      gain = {setTargetAtTime() {}};
+    },
   };
 
   const toggle = (element: HTMLElement, newState: string) => {
@@ -87,7 +102,7 @@ export async function openApp(hash: string) {
 
   const find = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
   return {
-    find, clicks, settle,
+    find, clicks, tones, settle,
     all: (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)],
     now: () => clock,
     text: (selector: string) => find(selector).textContent!.replace(/\s+/g, ' ').trim(),

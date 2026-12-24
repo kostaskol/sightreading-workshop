@@ -18,6 +18,7 @@
       <div class="segmented" id="instrument" role="radiogroup" aria-label="Instrument">
         <label><input type="radio" name="instrument" value="piano" />Piano</label>
         <label><input type="radio" name="instrument" value="guitar" />Guitar</label>
+        <label><input type="radio" name="instrument" value="voice" />Voice</label>
       </div>
       <div id="modes">
         <button type="button" id="to-reading">
@@ -28,7 +29,9 @@
               <ellipse cx="32" cy="20" rx="3" ry="2.3" fill="currentColor" stroke="none" />
               <path d="M14.6 20v-9M34.6 20v-9l4 2.5" />
             </svg>
-          <strong>Sight-reading</strong><span>Read a new short piece each time, at your level.</span>
+          <strong>Sight-reading</strong>
+          <span class="hands-only">Read a new short piece each time, at your level.</span>
+          <span class="voice-only">Sing a new short tune each time, with piano chords to keep you in tune.</span>
         </button>
         <button type="button" id="to-scales">
           <svg viewBox="0 0 48 32" width="72" height="48" fill="none" stroke="currentColor"
@@ -236,7 +239,7 @@
             </div>
             <div class="chips" id="meters"></div>
           </section>
-          <section role="group" aria-labelledby="fingers-title">
+          <section class="hands-only" role="group" aria-labelledby="fingers-title">
             <h2 id="fingers-title">Fingering</h2>
             <label class="switch">
               <input type="checkbox" role="switch" name="fingers" />
@@ -263,6 +266,17 @@
               </select>
             </div>
           </section>
+          <section class="voice-only">
+            <h2>Piano chords</h2>
+            <div class="line">
+              <select name="backing" aria-label="Piano chords">
+                <option value="">Set by the level</option>
+                <option value="beat">On every beat</option>
+                <option value="bar">Every bar and chord change</option>
+                <option value="start">Only before you start</option>
+              </select>
+            </div>
+          </section>
           <section class="piano-only" role="radiogroup" aria-labelledby="textures-title">
             <h2 id="textures-title">Left hand</h2>
             <div class="chips" id="textures"></div>
@@ -277,7 +291,7 @@
             </div>
             <div>
               <div class="chips wide" id="common"></div>
-              <label class="moves">
+              <label class="moves hands-only">
                 <span class="piano-only">Hands change position</span>
                   <span class="guitar-only">Hand changes position</span>
                 <select name="moves">
@@ -297,7 +311,7 @@
                     <p>Each part of the piece uses one. With none selected, the hands take turns.</p>
                   </fieldset>
                   <div>
-                    <fieldset id="right">
+                    <fieldset id="right" class="hands-only">
                       <legend>
                         <span class="piano-only">Right hand</span>
                         <span class="guitar-only">Chords</span>
@@ -307,6 +321,7 @@
                       <legend>
                           <span class="piano-only">Both hands</span>
                           <span class="guitar-only">Notes</span>
+                          <span class="voice-only">Notes</span>
                         </legend>
                       <label class="field piano-only">Each hand covers
                         <select name="reach">
@@ -359,6 +374,9 @@
                     Each note must be correct and on time.
                   </li>
                   <li><strong>At my pace</strong>: only the correct notes count. The music waits for you.</li>
+                  <li class="voice-only">
+                    Sing in any octave. Use headphones, so that the microphone does not hear the chords.
+                  </li>
                 </ul>
               </div>
             </div>

@@ -133,3 +133,112 @@ test('coach: at my pace, the right keys move on and a wrong key marks the step',
   await app.press('#listen');
   app.find('#pace [value=along]').click();
 });
+
+const VOICE = '#instrument=voice&key=C&meter=4/4&bars=8&seed=7';
+
+test('app: voice is an instrument on the home page, and home remembers it', async () => {
+  await open('#home');
+  app.find('#instrument [value=voice]').click();
+  await app.press('#to-reading');
+  assert.equal(app.text('#setup-title'), 'Voice sight-reading settings');
+  assert.match(app.text('#summary'), /A piano chord sounds on every beat/);
+  app.find<HTMLFormElement>('#setup').requestSubmit();
+  await app.wait(0);
+  assert.match(location.hash, /instrument=voice/);
+  assert.equal(app.find('#practice').hidden, false);
+  delete document.body.dataset.instrument;
+  location.hash = '#home';
+  await app.wait(0);
+  assert.equal(app.find<HTMLInputElement>('#instrument :checked').value, 'voice', 'also after a reload');
+});
+
+test('app: the metronome of a sung piece brings the chords of its level, and stops them', async () => {
+  for (const [grade, chords] of [[0, 32], [7, 0]]) {
+    await open(`${VOICE}&grade=${grade}`);
+    const before = app.tones.length;
+    await app.press('#tick');
+    await app.wait(0.2);
+    const tones = app.tones.slice(before);
+    assert.equal(new Set(tones.map(t => t.time)).size, chords + 2, `grade ${grade}`);
+    assert.ok(tones.every(t => t.stopped === Infinity));
+    await app.press('#tick');
+    assert.ok(tones.every(t => t.stopped < app.now() + 1), 'no chord goes on');
+  }
+  await open(PIECE);
+  const before = app.tones.length;
+  await app.press('#tick');
+  assert.equal(app.tones.length, before, 'piano pieces have no chords');
+  await app.press('#tick');
+});
+
+test('app: the metronome of a sung piece stops with its last chord', async () => {
+  await open(`${VOICE}&grade=0&tempo=60`);
+  let before = app.clicks.length;
+  await app.press('#tick');
+  await app.wait(35.9);
+  assert.equal(app.find('#tick').ariaPressed, 'true');
+  await app.wait(5);
+  assert.equal(app.find('#tick').ariaPressed, 'false');
+  assert.equal(app.clicks.length - before, 36, 'a count-in and eight bars');
+  await app.press('#tick');
+  await app.wait(0.2);
+  assert.equal(app.clicks.length - before, 37, 'it can start again');
+  await app.press('#tick');
+
+  await app.press('#tick');
+  app.find('#pace [value=wait]').click();
+  await app.press('#listen');
+  app.find('#pace [value=wait]').dispatchEvent(new window.Event('change', {bubbles: true}));
+  await app.wait(45);
+  assert.equal(app.find('#tick').ariaPressed, 'true', 'singers at their own pace keep it');
+  await app.press('#listen');
+  if (app.find('#tick').ariaPressed === 'true') await app.press('#tick');
+  app.find('#pace [value=along]').click();
+
+  await open(PIECE);
+  before = app.clicks.length;
+  await app.press('#tick');
+  await app.wait(120);
+  assert.equal(app.find('#tick').ariaPressed, 'true', 'piano pieces keep it');
+  await app.press('#tick');
+});
+
+test('app: the player chooses how often chords sound, and a new level keeps that choice', async () => {
+  await open(`#setup=1&${VOICE.slice(1)}&grade=7`);
+  const change = (name: string, value: string) => {
+    const select = app.find<HTMLSelectElement>(`#setup [name=${name}]`);
+    select.value = value;
+    select.dispatchEvent(new window.Event('change', {bubbles: true}));
+  };
+  assert.match(app.text('#summary'), /first note sound once/);
+  change('backing', 'beat');
+  assert.match(app.text('#summary'), /on every beat/);
+  change('grade', '8');
+  assert.match(app.text('#summary'), /on every beat/);
+  app.find<HTMLFormElement>('#setup').requestSubmit();
+  await app.wait(0);
+  assert.match(location.hash, /chords=beat/);
+  assert.match(app.text('#about'), /on every beat/);
+  const before = app.tones.length;
+  await app.press('#tick');
+  assert.equal(new Set(app.tones.slice(before).map(t => t.time)).size, 34);
+  await app.press('#tick');
+  await open(`${VOICE}&grade=0&chords=toString`);
+  assert.match(app.text('#about'), /on every beat/, 'an unknown value leaves it to the level');
+});
+
+test('coach: a singer at their own pace gets the key chord, the first note and nothing else', async () => {
+  await open(`${VOICE}&grade=0`);
+  app.find('#pace [value=wait]').click();
+  await app.press('#tick');
+  const before = app.tones.length;
+  await app.press('#listen');
+  // There is no microphone here, so the change of pace stands in for one that opens.
+  app.find('#pace [value=wait]').dispatchEvent(new window.Event('change', {bubbles: true}));
+  assert.ok(app.tones.slice(0, before).every(t => t.stopped < app.now() + 1), 'the chords of the clock stop');
+  assert.equal(new Set(app.tones.slice(before).map(t => t.time)).size, 2);
+  assert.equal(app.all('#inputs [value=midi]').length, 0, 'a voice needs a microphone');
+  await app.press('#listen');
+  await app.press('#tick');
+  app.find('#pace [value=along]').click();
+});

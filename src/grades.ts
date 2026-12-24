@@ -1,6 +1,7 @@
 export const INSTRUMENTS = {
   piano: 'Piano',
   guitar: 'Guitar',
+  voice: 'Voice',
 };
 
 export type Instrument = keyof typeof INSTRUMENTS;
@@ -58,6 +59,15 @@ export type Rhythm = keyof typeof RHYTHMS;
 export type Technique = keyof typeof TECHNIQUES;
 export type Texture = keyof typeof TEXTURES;
 
+/** How often a piano chord helps a singer to stay in tune. */
+export const BACKINGS = {
+  beat: 'A piano chord sounds on every beat.',
+  bar: 'A piano chord sounds at the start of each bar, and when the chord changes.',
+  start: 'The key chord and your first note sound once, before you start.',
+};
+
+export type Backing = keyof typeof BACKINGS;
+
 /** What the player can change on top of a level. */
 export interface Focus {
   /** Without a left-hand pattern, the hands take turns. */
@@ -93,6 +103,8 @@ export interface Grade extends Omit<Focus, 'texture'> {
   joins?: number;
   /** Starting metronome speed, in quarter notes per minute. */
   tempo: number;
+  /** Only for voice. */
+  backing?: Backing;
 }
 
 // Follows the ABRSM piano sight-reading parameters, 2025-2026 syllabus.
@@ -294,9 +306,65 @@ const GUITAR_LEVELS: GuitarLevel[] = [
   },
 ];
 
+// These levels are our own. reach is the range of the tune in staff steps, between C4 and F5.
+const VOICE_LEVELS: (Pick<Grade, 'summary' | 'techniques' | 'reach'> & {backing: Backing})[] = [
+  {
+    summary: 'Five notes, up from the key note.',
+    techniques: [],
+    reach: 5, backing: 'beat',
+  },
+  {
+    summary: 'Five notes, with the key note anywhere among them.',
+    techniques: [],
+    reach: 5, backing: 'beat',
+  },
+  {
+    summary: 'Six notes. Dotted quarter notes.',
+    techniques: ['dottedQuarters'],
+    reach: 6, backing: 'beat',
+  },
+  {
+    summary: 'An octave. Rests inside phrases and ties.',
+    techniques: ['dottedQuarters', 'rests', 'ties'],
+    reach: 8, backing: 'beat',
+  },
+  {
+    summary: 'An octave. Simple sixteenth notes.',
+    techniques: ['dottedQuarters', 'rests', 'ties', 'sixteenths'],
+    reach: 8, backing: 'bar',
+  },
+  {
+    summary: 'Nine notes. Syncopation, and notes from outside the key.',
+    techniques: ['dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'chromatic'],
+    reach: 9, backing: 'bar',
+  },
+  {
+    summary: 'Ten notes. Triplets.',
+    techniques: [
+      'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
+    ],
+    reach: 10, backing: 'bar',
+  },
+  {
+    summary: 'Eleven notes.',
+    techniques: [
+      'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
+    ],
+    reach: 11, backing: 'start',
+  },
+  {
+    summary: 'Eleven notes, with busy rhythms and wide jumps.',
+    techniques: [
+      'dottedQuarters', 'rests', 'ties', 'sixteenths', 'dottedEighths', 'syncopation', 'triplets', 'chromatic',
+    ],
+    reach: 11, backing: 'start',
+  },
+];
+
 export const LEVELS: Record<Instrument, Grade[]> = {
   piano: GRADES,
   guitar: GRADES.map((grade, i) => ({...grade, ...GUITAR_LEVELS[i]})),
+  voice: GRADES.map((grade, i) => ({...grade, ...VOICE_LEVELS[i], moves: 0})),
 };
 
 export const nameOf = (technique: Technique, instrument: Instrument) =>
@@ -304,7 +372,8 @@ export const nameOf = (technique: Technique, instrument: Instrument) =>
 
 /** The techniques an instrument can play. */
 export function playable(techniques: Technique[], instrument: Instrument): Technique[] {
-  return techniques.filter(t => !(t in (instrument === 'guitar' ? ACCOMPANIMENTS : THUMB)));
+  const others = {piano: THUMB, guitar: ACCOMPANIMENTS, voice: {...ACCOMPANIMENTS, ...THUMB, ...CHORDS}}[instrument];
+  return techniques.filter(t => !(t in others));
 }
 
 /** Keys that no level up to this one has added. */

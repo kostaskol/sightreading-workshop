@@ -1,7 +1,7 @@
 # Sight-reading
 
-Makes short piano or guitar pieces for sight-reading practice. Each press of "New piece" writes a new one.
-A second mode teaches scales on both instruments.
+Makes short pieces for sight-reading practice on piano or guitar, or with your voice. Each press of "New piece" writes a
+new one. A second mode teaches scales on piano and guitar.
 
 The app opens on the home page. Choose the instrument and the mode, check the settings, then press Start. The settings
 start from your last choices. The house button returns to the home page.
@@ -183,6 +183,35 @@ minor. The metronome and "Listen to me" work as they do for a piece.
   MIDI keyboard checks both.
 
 `src/scales.ts` holds the scales, the shapes and the fingerings.
+
+## Voice (solfège)
+
+Choose "Voice" on the home page to sing at sight. Voice has no Scales mode. Each piece is one tune in the
+treble clef, between C4 and F5. Sing it in the octave that suits your voice.
+
+Piano chords keep you in tune. The level sets how often you hear them. To change that, choose "Piano chords" in All
+settings. A new level keeps your choice.
+
+| Level | Chords |
+|---|---|
+| Initial to Grade 3 | On every beat |
+| Grades 4 to 6 | At the start of each bar, and when the chord changes |
+| Grades 7 and 8 | Only before you start |
+
+To hear the chords, press the metronome, or press "Listen to me" and then Start. The count-in gives you the key chord
+and then your first note alone. The metronome stops at the end of the piece. The levels are our own, not from an exam
+syllabus. The piano sound is made in the browser, without recordings.
+
+"Listen to me" works as it does for piano and guitar, with these differences:
+
+- It accepts a note in any octave.
+- It gives you 120 ms around the beat at every level, because a voice slides into its notes.
+- Repeat a note with a clear consonant, such as "do do". Without a break, two equal notes count as one.
+- "At my pace" plays only the key chord and your first note, because there is no beat to follow.
+- Use headphones. Without them, the browser tries to remove the chords from the microphone, but some can get through.
+- It needs a microphone. A MIDI keyboard is not in the list.
+
+`src/voice.ts` hears the voice, `src/backing.ts` chooses the chords, and `src/piano.ts` plays them.
 
 ## How a piece is made
 

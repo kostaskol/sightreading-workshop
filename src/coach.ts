@@ -5,6 +5,7 @@ import {Follower, keyOf, type Verdict} from './follow.ts';
 import {explainFailure, listInputs, openMic, type Mic} from './mic.ts';
 import {Playhead, signAbove} from './playhead.ts';
 import {QUARTER} from './theory.ts';
+import {VoiceEar} from './voice.ts';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 const button = find('#listen');
@@ -50,6 +51,8 @@ export interface Sheet {
   /** Seconds around its time within which a note is on time, when playing along */
   leeway: number;
   useFlats: boolean;
+  /** Sung, so the microphone listens in another way */
+  isVoice: boolean;
   /** Brings a mark into view, with the music that comes after it. */
   reveal(mark: Element): void;
 }
@@ -62,13 +65,16 @@ export interface Band {
   countIn(): Promise<number | null>;
   /** Clicks a number of times, a gap apart in seconds. Resolves to the time of the first click */
   clicks(count: number, gap: number): Promise<number | null>;
+  /** Sounds the key chord and the first note of a sung piece, where no clicks bring it */
+  giveKey(): void;
   /** Ends the clicks that the coach started */
   stop(): void;
 }
 
 let band: Band;
 let askForPiece = () => {};
-let sheet: Sheet = {steps: [], ticks: [], marks: [], rows: [], leeway: 0.1, useFlats: false, reveal: () => {}};
+let sheet: Sheet = {steps: [], ticks: [], marks: [], rows: [], leeway: 0.1, useFlats: false, isVoice: false,
+  reveal: () => {}};
 let follower = new Follower([]);
 let playhead = new Playhead([], []);
 
@@ -218,6 +224,7 @@ function restart() {
   paint();
   revealNext();
   showButtons();
+  if (isOn() && mode === 'wait') band.giveKey();
 }
 
 function showButtons() {
@@ -470,7 +477,7 @@ function react(verdict: Verdict | null) {
 }
 
 function listen(open: Mic) {
-  const ear = new Ear(open.rate);
+  const ear = sheet.isVoice ? new VoiceEar(open.rate) : new Ear(open.rate);
   const sound = new Float32Array(ear.size);
   let last = -Infinity;
   let lastSound: number | null = null;
@@ -504,13 +511,14 @@ async function fillInputs(current: string, mine = session) {
   const options = list.map(({id, name}) => new Option(name, id));
   // Browsers hide the names of microphones until the page may use one. This opens the default.
   if (!options.length) options.push(new Option('Microphone', ''));
-  if ('requestMIDIAccess' in navigator) options.push(new Option('MIDI keyboard', MIDI));
+  if ('requestMIDIAccess' in navigator && !sheet.isVoice) options.push(new Option('MIDI keyboard', MIDI));
   inputs.replaceChildren(...options);
   inputs.value = current;
   showButtons();
 }
 
-const STORED = 'sound-input';
+/** A singer needs a microphone, also when the piano is a MIDI keyboard */
+const stored = () => (sheet.isVoice ? 'voice-input' : 'sound-input');
 const MODE = 'listen-mode';
 const DELAYS = 'input-delays';
 const ENDLESS = 'endless';
@@ -547,7 +555,7 @@ const MIDI = 'midi';
 // Some browsers block storage. The browser then picks the input.
 function recallInput(): string | null {
   try {
-    return localStorage.getItem(STORED);
+    return localStorage.getItem(stored());
   } catch {
     return null;
   }
@@ -555,13 +563,13 @@ function recallInput(): string | null {
 
 function rememberInput(id: string) {
   try {
-    localStorage.setItem(STORED, id);
+    localStorage.setItem(stored(), id);
   } catch {}
 }
 
 function forgetInput() {
   try {
-    localStorage.removeItem(STORED);
+    localStorage.removeItem(stored());
   } catch {}
 }
 
@@ -596,10 +604,11 @@ async function start(id = recallInput(), isSwitch = false) {
   }
   if (!navigator.mediaDevices) {
     showProblem('The browser allows the microphone only on https or localhost addresses.');
+    await fillInputs('', mine);
     return;
   }
   try {
-    const open = await openMic(id, () => {
+    const open = await openMic(id, sheet.isVoice, () => {
       closeMic();
       showButtons();
       showProblem('The sound input was disconnected. Connect it and try again.');

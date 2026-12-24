@@ -214,9 +214,10 @@ export function generate(settings: Settings): Piece {
   const key = KEYS[settings.key];
   const meter = METERS[settings.meter];
   const {instrument = 'piano'} = settings;
-  const isGuitar = instrument === 'guitar';
+  const isPiano = instrument === 'piano';
   const base = LEVELS[instrument][settings.grade];
-  const {moves = base.moves, neck = base.neck} = settings;
+  const {neck = base.neck} = settings;
+  const moves = instrument === 'voice' ? 0 : settings.moves ?? base.moves;
   const chosen = playable(settings.techniques ?? base.techniques, instrument);
   const impossible = misfits(chosen, settings.meter);
   const inMelody = (t: Technique) => !(t in ACCOMPANIMENTS) && !(t in THUMB) && !impossible.includes(t as Rhythm);
@@ -227,15 +228,15 @@ export function generate(settings: Settings): Piece {
     wanted.splice(wanted.indexOf(random.pick(wanted)), 1);
   }
   const techniques = chosen.filter(t => !inMelody(t) || wanted.includes(t));
-  const reach = isGuitar ? base.reach : settings.reach ?? base.reach;
-  const texture = isGuitar ? 'patterns' : settings.texture ?? 'patterns';
+  const reach = isPiano ? settings.reach ?? base.reach : base.reach;
+  const texture = isPiano ? settings.texture ?? 'patterns' : 'patterns';
   const twoChordBars = texture === 'chords' ? Math.max(base.twoChordBars + 0.2, 0.5) : base.twoChordBars;
   const quickBeats = isStandard ? Math.max(settings.grade - 2, 1) * (settings.bars / 8) : Infinity;
   const grade = {...base, techniques, moves, reach, neck, texture, twoChordBars, quickBeats};
 
   let best: Composer | undefined;
   for (let i = 0; i < ATTEMPTS + INSISTENT; i++) {
-    const composer = new Composer(random, key, meter, settings.grade, grade, isGuitar, i >= ATTEMPTS);
+    const composer = new Composer(random, key, meter, settings.grade, grade, instrument, i >= ATTEMPTS);
     composer.compose(settings.bars);
     if (!best || composer.used.size > best.used.size) best = composer;
     if (wanted.every(t => best!.used.has(t))) break;
@@ -295,19 +296,22 @@ class Composer {
   private readonly meter: Meter;
   private readonly level: number;
   private readonly grade: Composition;
+  private readonly isPiano: boolean;
   private readonly isGuitar: boolean;
   /** Puts in a chosen technique that is still missing wherever it fits. */
   private readonly insists: boolean;
 
   constructor(
-    random: Random, key: Key, meter: Meter, level: number, grade: Composition, isGuitar: boolean, insists: boolean,
+    random: Random, key: Key, meter: Meter, level: number, grade: Composition, instrument: Instrument,
+    insists: boolean,
   ) {
     this.random = random;
     this.key = key;
     this.meter = meter;
     this.level = level;
     this.grade = grade;
-    this.isGuitar = isGuitar;
+    this.isPiano = instrument === 'piano';
+    this.isGuitar = instrument === 'guitar';
     this.insists = insists;
     this.starts = beatStarts(meter);
     // In 6/8 and its relatives, the beat itself is a dotted quarter.
@@ -321,7 +325,8 @@ class Composer {
     this.leftReach = needsOctave ? OCTAVE + 1 : grade.reach;
     this.leftRoams = grade.texture === 'patterns' && ticked.length > 0 && this.leftReach > 5 && grade.moves === 1;
     const lowest = grade.moves ? 29 : 28;
-    this.rightHome = isGuitar ? this.neckPosition(random.pick(this.neck()))
+    this.rightHome = this.isGuitar ? this.neckPosition(random.pick(this.neck()))
+      : instrument === 'voice' ? this.home(this.sungBases(), grade.reach)
       : this.home(this.has('threes') ? this.fullBases(lowest) : this.tonicBases(lowest), grade.reach);
     const startsOnTonic = this.isFull && grade.texture === 'patterns';
     const leftStart = startsOnTonic ? this.fullBases(22 - this.leftReach, [0]) : this.leftBases();
@@ -392,6 +397,12 @@ class Composer {
     return steps([lowest, lowest + 6]).filter(base => (this.key.letter - base + 70) % 7 < 5);
   }
 
+  /** Lowest notes of the ranges that hold the key note and that most voices reach, in one octave or another. */
+  private sungBases(): number[] {
+    const {key, grade: {reach}} = this;
+    return steps([28, 39 - reach]).filter(low => steps([low, low + reach - 1]).some(s => degreeOf(key, s) === 0));
+  }
+
   /** Positions with a main chord root under the lowest finger, so whole chords fit under the hand. */
   private fullBases(lowest: number, roots = this.grade.moves ? [0, 3, 4] : [0]): number[] {
     return this.tonicBases(lowest).filter(b => roots.includes(degreeOf(this.key, b)));
@@ -439,7 +450,7 @@ class Composer {
     for (let bar = first; bar <= last; bar++) {
       const inPhrase = bar - first;
       const isEnd = isLast && bar === last;
-      const alternating = !this.isGuitar && !this.left.length;
+      const alternating = this.isPiano && !this.left.length;
       const hand = alternating ? this.turns[bar] : 'right';
       const position = hand === 'left' ? this.leftHome : this.rightPosition(bar, bar === tied);
       const answers = isLine && this.canAnswer(bar);
@@ -454,7 +465,7 @@ class Composer {
       this.moveLeft(bar, chords[inPhrase][0]);
       const pattern = isEnd ? this.closing() : style;
       leftHomes.push(this.leftHome);
-      const left = alternating || isLine || !pattern || this.isGuitar ? []
+      const left = alternating || isLine || !pattern || !this.isPiano ? []
         : pattern === 'block' ? this.block(chords[inPhrase], bar === 0, isEnd)
         : this.accompany(chords[inPhrase], pattern, bar === 0 || isEnd);
       this.bars.push({chords: chords[inPhrase], right: [], left});
