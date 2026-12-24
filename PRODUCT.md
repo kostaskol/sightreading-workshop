@@ -60,7 +60,8 @@ ABRSM grade.
 - The address holds the settings and the piece, so Back, reload and shared links work.
 - Client-side only, served as static files from Docker or GitHub Pages. The notation is drawn by abcjs.
 - A metronome clicks on each beat, louder on beat 1. Its first bar is a count-in, and each new piece or Start over
-  counts in again. Voice has two bars of count-in when a bar has fewer than four clicks. Each level has a starting tempo, which is our estimate, not from ABRSM. The player can change it.
+  counts in again. Voice has two bars of count-in when a bar has fewer than four clicks. Each level has a starting
+  tempo, which is our estimate, not from ABRSM. The player can change it.
   A tempo slider, a number box with − and + buttons, and a Moving line switch are in a small menu beside the
   metronome, at the top.
   The line moves through the music with the clicks, in grey, so that blue keeps one meaning: a note to play. A tempo
